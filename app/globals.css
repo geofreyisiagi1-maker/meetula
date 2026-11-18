@@ -1,0 +1,143 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --brand-deep-green: #075B3B;
+  --brand-gold: #FFB000;
+  --brand-white: #FFFFFF;
+
+  --background: #FFFFFF;
+  --foreground: #17352A;
+  --card: #FFFFFF;
+  --card-foreground: #17352A;
+  --popover: #FFFFFF;
+  --popover-foreground: #17352A;
+  --primary: #075B3B;
+  --primary-foreground: #FFFFFF;
+  --secondary: #FFB000;
+  --secondary-foreground: #075B3B;
+  --muted: #F3F6F4;
+  --muted-foreground: #587064;
+  --accent: #F3F6F4;
+  --accent-foreground: #075B3B;
+  --destructive: #B42318;
+  --destructive-foreground: #FFFFFF;
+  --border: #DCE7E1;
+  --input: #DCE7E1;
+  --ring: #075B3B;
+  --chart-1: #075B3B;
+  --chart-2: #FFB000;
+  --chart-3: #4B9B78;
+  --chart-4: #8BC5A9;
+  --chart-5: #D48A00;
+  --radius: 0.75rem;
+  --sidebar: #F7FAF8;
+  --sidebar-foreground: #17352A;
+  --sidebar-primary: #075B3B;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #F3F6F4;
+  --sidebar-accent-foreground: #075B3B;
+  --sidebar-border: #DCE7E1;
+  --sidebar-ring: #075B3B;
+}
+
+.dark {
+  --brand-deep-green: #075B3B;
+  --brand-gold: #FFB000;
+  --brand-white: #FFFFFF;
+
+  --background: #0B1711;
+  --foreground: #F3F8F5;
+  --card: #10251B;
+  --card-foreground: #F3F8F5;
+  --popover: #10251B;
+  --popover-foreground: #F3F8F5;
+  --primary: #FFB000;
+  --primary-foreground: #075B3B;
+  --secondary: #075B3B;
+  --secondary-foreground: #FFFFFF;
+  --muted: #173126;
+  --muted-foreground: #A8BBB1;
+  --accent: #F3F6F4;
+  --accent-foreground: #075B3B;
+  --destructive: #F87171;
+  --destructive-foreground: #FFFFFF;
+  --border: #29483A;
+  --input: #29483A;
+  --ring: #FFB000;
+  --chart-1: #FFB000;
+  --chart-2: #075B3B;
+  --chart-3: #67B493;
+  --chart-4: #A3D5C0;
+  --chart-5: #D48A00;
+  --sidebar: #0E2017;
+  --sidebar-foreground: #F3F8F5;
+  --sidebar-primary: #FFB000;
+  --sidebar-primary-foreground: #075B3B;
+  --sidebar-accent: #F3F6F4;
+  --sidebar-accent-foreground: #075B3B;
+  --sidebar-border: #29483A;
+  --sidebar-ring: #FFB000;
+}
+
+@theme inline {
+  --color-brand-deep-green: var(--brand-deep-green);
+  --color-brand-gold: var(--brand-gold);
+  --color-brand-white: var(--brand-white);
+  --font-sans: 'Geist', 'Geist Fallback';
+  --font-mono: 'Geist Mono', 'Geist Mono Fallback';
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    background-image: none;
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    background: #FFB000;
+    color: #075B3B;
+  }
+}

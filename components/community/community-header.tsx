@@ -1,0 +1,59 @@
+import Link from "next/link"
+import { Users, TrendingUp } from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import type { Community } from "@/lib/types"
+
+interface CommunityHeaderProps {
+  community: Community
+  showJoinAction?: boolean
+}
+
+export function CommunityHeader({ community, showJoinAction = true }: CommunityHeaderProps) {
+  return (
+    <Card className="overflow-hidden">
+      {/* Banner */}
+      <div 
+        className="h-24 sm:h-32 bg-gradient-to-r from-primary/80 to-secondary/80"
+        style={community.banner ? { backgroundImage: `url(${community.banner})`, backgroundSize: 'cover', backgroundPosition: 'center' } : {}}
+      />
+      
+      <CardContent className="relative pt-0">
+        {/* Community Icon */}
+        <div className="absolute -top-8 left-4 flex h-16 w-16 items-center justify-center rounded-xl border-4 border-card bg-card text-3xl shadow-lg">
+          {community.icon}
+        </div>
+
+        <div className="min-w-0 pt-10 pb-2">
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
+            <div className="min-w-0">
+              <h1 className="break-words text-xl font-bold text-foreground sm:text-2xl">{community.name}</h1>
+              <p className="text-sm text-muted-foreground">c/{community.slug}</p>
+            </div>
+            {showJoinAction && (
+              <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
+                Join Community
+              </Button>
+            )}
+          </div>
+
+          <p className="mt-3 text-sm text-muted-foreground">{community.description}</p>
+
+          <div className="mt-4 flex flex-wrap gap-4 text-sm">
+            <div className="flex items-center gap-1.5">
+              <Users className="h-4 w-4 text-muted-foreground" />
+              <span className="font-semibold">{community.memberCount.toLocaleString()}</span>
+              <span className="text-muted-foreground">members</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <TrendingUp className="h-4 w-4 text-muted-foreground" />
+              <span className="font-semibold">{community.postsToday}</span>
+              <span className="text-muted-foreground">posts today</span>
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
