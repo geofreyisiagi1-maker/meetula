@@ -1,11 +1,12 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { PostCard } from "@/components/posts/post-card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Flame, Clock, TrendingUp, HelpCircle } from "lucide-react"
-import { posts, communities } from "@/lib/mock-data"
+import { getCommunityPosts } from "@/lib/api"
 import type { Post } from "@/lib/types"
+import { LogoLoader } from "@/components/ui/logo-loader"
 
 type SortOption = "hot" | "new" | "top" | "questions"
 
@@ -15,14 +16,24 @@ interface CommunityFeedProps {
 
 export function CommunityFeed({ communityId }: CommunityFeedProps) {
   const [sortBy, setSortBy] = useState<SortOption>("hot")
+  const [communityPosts, setCommunityPosts] = useState<Post[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
 
-  // Filter posts by community
-  let communityPosts = posts.filter((p) => p.communityId === communityId)
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    getCommunityPosts(communityId)
+      .then((items) => { if (active) setCommunityPosts(items) })
+      .catch((loadError: unknown) => { if (active) setError(loadError instanceof Error ? loadError.message : "Could not load community posts.") })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [communityId])
 
   // Filter and sort posts
   const sortedPosts = [...communityPosts]
     .filter((post) => {
-      if (sortBy === "questions") return post.isQuestion
+      if (sortBy === "questions") return post.type === "question"
       return true
     })
     .sort((a, b) => {
@@ -71,12 +82,14 @@ export function CommunityFeed({ communityId }: CommunityFeedProps) {
 
       {/* Posts */}
       <div className="space-y-3">
+        {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+        {loading && <LogoLoader message="Loading posts..." />}
         {sortedPosts.map((post) => (
           <PostCard key={post.id} post={post} showCommunity={false} />
         ))}
       </div>
 
-      {sortedPosts.length === 0 && (
+      {!loading && !error && sortedPosts.length === 0 && (
         <div className="py-12 text-center text-muted-foreground">
           <p>No posts yet in this community. Be the first to share something!</p>
         </div>

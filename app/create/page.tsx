@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useState } from "react"
+import { Suspense, useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { ArrowLeft, ImagePlus, X, HelpCircle, MessageSquare } from "lucide-react"
@@ -11,8 +11,11 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
-import { communities, getCommunityBySlug } from "@/lib/mock-data"
+import { getCommunity } from "@/lib/api"
+import { createPost } from "@/lib/api"
+import type { Community } from "@/lib/types"
 import { cn } from "@/lib/utils"
+import { LogoLoader } from "@/components/ui/logo-loader"
 
 type PostType = "discussion" | "question"
 
@@ -25,15 +28,30 @@ function CreatePostForm() {
   const [title, setTitle] = useState("")
   const [content, setContent] = useState("")
   const [imagePreviews, setImagePreviews] = useState<string[]>([])
+  const [images, setImages] = useState<File[]>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const selectedCommunity = communitySlug ? getCommunityBySlug(communitySlug) : null
+  const [selectedCommunity, setSelectedCommunity] = useState<Community | null>(null)
+  const [error, setError] = useState("")
+
+  useEffect(() => {
+    let active = true
+    if (!communitySlug) {
+      setSelectedCommunity(null)
+      return
+    }
+    getCommunity(communitySlug)
+      .then((community) => { if (active) setSelectedCommunity(community) })
+      .catch(() => { if (active) setSelectedCommunity(null) })
+    return () => { active = false }
+  }, [communitySlug])
 
   function handleImageUpload(event: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? [])
-    files.forEach((file) => {
-      if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) return
+    const validFiles = files.filter((file) => file.type.startsWith("image/") && file.size <= 5 * 1024 * 1024).slice(0, 8 - images.length)
+    setImages((current) => [...current, ...validFiles])
+    validFiles.forEach((file) => {
       const reader = new FileReader()
-      reader.onloadend = () => setImagePreviews((current) => [...current, reader.result as string].slice(0, 8))
+      reader.onloadend = () => setImagePreviews((current) => [...current, String(reader.result)])
       reader.readAsDataURL(file)
     })
     event.target.value = ""
@@ -41,15 +59,28 @@ function CreatePostForm() {
 
   function removeImage(index: number) {
     setImagePreviews((current) => current.filter((_, imageIndex) => imageIndex !== index))
+    setImages((current) => current.filter((_, imageIndex) => imageIndex !== index))
   }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
-    if (!communitySlug || title.trim().length < 5) return
+    if (!communitySlug || !selectedCommunity || title.trim().length < 5) return
     setIsSubmitting(true)
-    await new Promise((resolve) => setTimeout(resolve, 700))
-    alert("Post created! (Demo mode - posts aren't persisted)")
-    router.push(`/c/${communitySlug}`)
+    setError("")
+    try {
+      const post = await createPost({
+        communityId: selectedCommunity.id,
+        communitySlug,
+        type: postType,
+        title: title.trim(),
+        content: content.trim(),
+        images,
+      })
+      router.push(`/post/${post.slug}`)
+    } catch (createError) {
+      setError(createError instanceof Error ? createError.message : "Could not create post.")
+      setIsSubmitting(false)
+    }
   }
 
   const isValid = Boolean(communitySlug && title.trim().length >= 5)
@@ -75,14 +106,15 @@ function CreatePostForm() {
                 <Button type="button" variant={postType === "question" ? "default" : "outline"} size="sm" onClick={() => setPostType("question")} className={cn("flex-1 gap-2", postType === "question" && "bg-primary text-primary-foreground")}><HelpCircle className="h-4 w-4" />Question</Button>
               </div>
             </div>
-            <div className="space-y-2"><Label htmlFor="title">{postType === "question" ? "Your Question" : "Title"}</Label><Input id="title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder={postType === "question" ? "What would you like to know?" : "Give your post a title"} maxLength={300} /><p className="text-right text-xs text-muted-foreground">{title.length}/300</p></div>
+            <div className="space-y-2"><Label htmlFor="title">{postType === "question" ? "Your Question" : "Title"}</Label><Input id="title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder={postType === "question" ? "What would you like to know?" : "Give your post a title"} maxLength={200} /><p className="text-right text-xs text-muted-foreground">{title.length}/200</p></div>
             <div className="space-y-2"><Label htmlFor="content">{postType === "question" ? "Details (optional)" : "Content"}</Label><Textarea id="content" value={content} onChange={(event) => setContent(event.target.value)} placeholder={postType === "question" ? "Add more details..." : "What's on your mind?"} className="min-h-[150px] resize-none" /></div>
             <div className="space-y-2">
               <div className="flex items-center justify-between"><Label>Images (optional)</Label><span className="text-xs text-muted-foreground">{imagePreviews.length}/8 added</span></div>
               {imagePreviews.length > 0 && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{imagePreviews.map((preview, index) => <div key={`${preview}-${index}`} className="relative aspect-square overflow-hidden rounded-lg border border-border"><img src={preview} alt={`Upload preview ${index + 1}`} className="h-full w-full object-cover" /><Button type="button" variant="destructive" size="icon" aria-label={`Remove image ${index + 1}`} className="absolute right-1 top-1 h-6 w-6 rounded-full" onClick={() => removeImage(index)}><X className="h-3 w-3" /></Button></div>)}</div>}
               <div className="flex items-center gap-2"><Button type="button" variant="outline" size="sm" className="gap-2" disabled={imagePreviews.length >= 8} onClick={() => document.getElementById("image-upload")?.click()}><ImagePlus className="h-4 w-4" />Add images</Button><input id="image-upload" type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} /><span className="text-xs text-muted-foreground">Up to 8 images, 5MB each</span></div>
             </div>
-            <div className="flex items-center justify-end gap-3 border-t border-border pt-4"><Button type="button" variant="ghost" onClick={() => router.back()} disabled={isSubmitting}>Cancel</Button><Button type="submit" disabled={!isValid || isSubmitting}>{isSubmitting ? "Posting..." : "Post"}</Button></div>
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            <div className="flex items-center justify-end gap-3 border-t border-border pt-4"><Button type="button" variant="ghost" onClick={() => router.back()} disabled={isSubmitting}>Cancel</Button><Button type="submit" disabled={!isValid || !selectedCommunity || isSubmitting}>{isSubmitting ? "Posting..." : "Post"}</Button></div>
           </form>
         </div>
       </main>
@@ -93,7 +125,7 @@ function CreatePostForm() {
 
 export default function CreatePostPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-background" />}>
+    <Suspense fallback={<LogoLoader fullScreen message="Loading post composer..." />}>
       <CreatePostForm />
     </Suspense>
   )

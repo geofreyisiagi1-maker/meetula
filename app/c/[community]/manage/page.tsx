@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation"
 import { Header } from "@/components/layout/header"
 import { Sidebar } from "@/components/layout/sidebar"
 import { MobileNav } from "@/components/layout/mobile-nav"
@@ -8,7 +7,10 @@ import { CommunitySettings } from "@/components/community/community-settings"
 import { CommunityModeration } from "@/components/community/community-moderation"
 import { CommunityJoinAccess } from "@/components/community/community-join-access"
 import { CommunityRules } from "@/components/community/community-rules"
-import { communities } from "@/lib/mock-data"
+import { getCommunity } from "@/lib/api"
+import type { Community } from "@/lib/types"
+
+export const dynamic = "force-dynamic"
 
 interface ManageCommunityPageProps {
   params: Promise<{ community: string }>
@@ -16,12 +18,13 @@ interface ManageCommunityPageProps {
 
 export default async function ManageCommunityPage({ params }: ManageCommunityPageProps) {
   const { community: slug } = await params
-  const community = communities.find((item) => item.slug === slug)
-  if (!community) notFound()
-
-  const currentUserId = "1"
-  const canManage = community.ownerId === currentUserId || community.adminIds?.includes(currentUserId) || community.id === "1"
-  if (!canManage) notFound()
+  let community: Community
+  try {
+    community = await getCommunity(slug)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not load this community."
+    return <main className="mx-auto max-w-2xl p-8 text-center"><h1 className="text-xl font-semibold">Community unavailable</h1><p role="alert" className="mt-2 text-sm text-muted-foreground">{message}</p></main>
+  }
 
   return (
     <div className="min-h-screen bg-muted/20">
@@ -49,7 +52,7 @@ export default async function ManageCommunityPage({ params }: ManageCommunityPag
                   <p className="mt-1 text-sm text-muted-foreground">Everything you need to shape the community, support members, and keep conversations healthy.</p>
                 </div>
                 <div id="settings"> <CommunitySettings community={community} /></div>
-                <div id="rules"><CommunityRules community={community} canEdit /></div>
+                <div id="rules"><CommunityRules community={community} /></div>
                 <CommunityJoinAccess community={community} />
                 <div id="members"><CommunityManagement community={community} /></div>
                 <div id="moderation"><CommunityModeration community={community} /></div>
@@ -64,8 +67,5 @@ export default async function ManageCommunityPage({ params }: ManageCommunityPag
 }
 
 export async function generateMetadata({ params }: ManageCommunityPageProps) {
-  const { community: slug } = await params
-  const community = communities.find((item) => item.slug === slug)
-  return { title: community ? `Manage ${community.name} | Meetula` : "Manage Community | Meetula" }
+  return { title: "Manage Community | Meetula" }
 }
-

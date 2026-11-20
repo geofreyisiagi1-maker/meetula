@@ -29,9 +29,10 @@ function formatTimeAgo(date: Date): string {
 }
 
 export function PostCard({ post, showCommunity = true }: PostCardProps) {
-  const author = users.find((user) => user.id === post.authorId)
-  const community = communities.find((item) => item.id === post.communityId)
+  const author = post.author ?? users.find((user) => user.id === post.authorId)
+  const community = post.community ?? communities.find((item) => item.id === post.communityId)
   const score = post.upvotes - post.downvotes
+  const postPath = `/post/${post.slug ?? post.id}`
 
   return (
     <Card className="group overflow-hidden transition-shadow hover:shadow-md">
@@ -39,7 +40,7 @@ export function PostCard({ post, showCommunity = true }: PostCardProps) {
         <div className="flex">
           {/* Vote Section - Desktop */}
           <div className="hidden sm:flex flex-col items-center justify-start bg-muted/30 p-3">
-            <VoteButtons postId={post.id} initialVotes={score} variant="vertical" />
+            <VoteButtons postId={post.slug ?? post.id} initialVotes={score} initialVote={post.myVote} variant="vertical" />
           </div>
 
           {/* Content */}
@@ -85,7 +86,7 @@ export function PostCard({ post, showCommunity = true }: PostCardProps) {
             </div>
 
             {/* Title & Content */}
-            <Link href={`/post/${post.id}`} className="block">
+            <Link href={postPath} className="block">
               <h2 className="mb-2 text-lg font-semibold leading-snug text-foreground">
                 {post.type === "question" && (
                   <Badge variant="outline" className="mr-2 text-secondary border-secondary">
@@ -109,7 +110,7 @@ export function PostCard({ post, showCommunity = true }: PostCardProps) {
 
             {/* Image Preview */}
             {(post.imageUrls?.length || post.imageUrl) ? (
-              <Link href={`/post/${post.id}`} className={cn("mb-3 grid w-full gap-2", (post.imageUrls?.length ?? 0) > 1 || post.imageUrl ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1")}>
+              <Link href={postPath} className={cn("mb-3 grid w-full gap-2", (post.imageUrls?.length ?? 0) > 1 || post.imageUrl ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1")}>
                 {(post.imageUrls?.length ? post.imageUrls : [post.imageUrl]).filter(Boolean).slice(0, 4).map((image, index) => (
                   <div key={`${post.id}-image-${index}`} className="relative aspect-video overflow-hidden rounded-lg bg-muted">
                     <Image src={image as string} alt={`${post.title} image ${index + 1}`} fill className="object-cover" />
@@ -123,10 +124,10 @@ export function PostCard({ post, showCommunity = true }: PostCardProps) {
               <div className="flex min-w-0 flex-wrap items-center gap-1">
                 {/* Vote Section - Mobile */}
                 <div className="sm:hidden">
-                  <VoteButtons postId={post.id} initialVotes={score} variant="horizontal" size="sm" />
+                  <VoteButtons postId={post.slug ?? post.id} initialVotes={score} initialVote={post.myVote} variant="horizontal" size="sm" />
                 </div>
 
-                <Link href={`/post/${post.id}#comments`}>
+                <Link href={`${postPath}#comments`}>
                   <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
                     <MessageSquare className="mr-1.5 h-4 w-4" />
                     <span>{post.commentCount}</span>

@@ -1,11 +1,12 @@
 import Link from "next/link"
-import { notFound } from "next/navigation"
+import type { Metadata } from "next"
 import { ArrowLeft, MessageSquare, Share2, Bookmark, MoreHorizontal, Check, Flag, MapPin } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { Sidebar } from "@/components/layout/sidebar"
 import { MobileNav } from "@/components/layout/mobile-nav"
 import { VoteButtons } from "@/components/posts/vote-buttons"
 import { PostMedia } from "@/components/posts/post-media"
+import { PostEditor } from "@/components/posts/post-editor"
 import { CommentList } from "@/components/comments/comment-list"
 import { TrendingTopics } from "@/components/trending/trending-topics"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -18,16 +19,43 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { posts, comments, users, communities } from "@/lib/mock-data"
+import { getPost, getPostComments } from "@/lib/api"
+import type { Comment, Post } from "@/lib/types"
+
+export const dynamic = "force-dynamic"
 
 interface PostPageProps {
   params: Promise<{ id: string }>
 }
 
-export async function generateMetadata({ params }: PostPageProps) {
+export async function generateMetadata({ params }: PostPageProps): Promise<Metadata> {
   const { id } = await params
-  const post = posts.find((item) => item.id === id)
-  return { title: post ? `${post.title} | Meetula` : "Post | Meetula", description: post?.content?.slice(0, 155) ?? "Join the conversation on Meetula." }
+  try {
+    const post = await getPost(id)
+    const description = post.content.replace(/\s+/g, " ").trim().slice(0, 160)
+    const title = post.title
+    const canonical = `/post/${post.slug ?? id}`
+    return {
+      title,
+      description: description || `Join the discussion: ${title}`,
+      alternates: { canonical },
+      openGraph: {
+        type: "article",
+        title,
+        description: description || `Join the discussion: ${title}`,
+        url: canonical,
+        images: post.imageUrls?.length ? post.imageUrls : ["/logo.png"],
+        publishedTime: post.createdAt.toISOString(),
+      },
+      robots: { index: true, follow: true },
+    }
+  } catch {
+    return {
+      title: "Discussion",
+      description: "Read and join conversations on Meetula.",
+      robots: { index: false, follow: false },
+    }
+  }
 }
 
 function formatTimeAgo(date: Date): string {
@@ -43,14 +71,17 @@ function formatTimeAgo(date: Date): string {
 
 export default async function PostPage({ params }: PostPageProps) {
   const { id } = await params
-  const post = posts.find((p) => p.id === id)
-
-  if (!post) {
-    notFound()
+  let post: Post
+  let postComments: Comment[]
+  try {
+    post = await getPost(id)
+    postComments = await getPostComments(post.id)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not load this post."
+    return <main className="mx-auto max-w-2xl p-8 text-center"><h1 className="text-xl font-semibold">Post unavailable</h1><p role="alert" className="mt-2 text-sm text-muted-foreground">{message}</p></main>
   }
 
-  const community = communities.find((item) => item.id === post.communityId)
-  const postComments = comments.filter((c) => c.postId === id)
+  const community = post.community
 
   return (
     <div className="min-h-screen bg-background">
@@ -76,7 +107,7 @@ export default async function PostPage({ params }: PostPageProps) {
                     <div className="flex">
                       {/* Vote Section - Desktop */}
                       <div className="hidden sm:flex flex-col items-center justify-start bg-muted/30 p-4">
-                        <VoteButtons postId={post.id} initialVotes={post.upvotes - post.downvotes} variant="vertical" />
+                        <VoteButtons postId={post.slug ?? post.id} initialVotes={post.upvotes - post.downvotes} initialVote={post.myVote} variant="vertical" />
                       </div>
 
                       {/* Content */}
@@ -85,7 +116,7 @@ export default async function PostPage({ params }: PostPageProps) {
                         <div className="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                           <span>Posted by</span>
                           {(() => {
-                            const author = users.find((u) => u.id === post.authorId)
+                            const author = post.author
                             return author ? (
                               <Link
                                 href={`/profile/${author.username}`}
@@ -119,6 +150,8 @@ export default async function PostPage({ params }: PostPageProps) {
                           )}
                         </div>
 
+                        <PostEditor post={post} />
+
                         {/* Title */}
                         <h1 className="mb-4 break-words text-xl font-bold text-foreground sm:text-2xl">
                           {post.type === "question" && (
@@ -145,7 +178,7 @@ export default async function PostPage({ params }: PostPageProps) {
                           <div className="flex min-w-0 flex-wrap items-center gap-1">
                             {/* Vote Section - Mobile */}
                             <div className="sm:hidden">
-                              <VoteButtons postId={post.id} initialVotes={post.upvotes - post.downvotes} variant="horizontal" size="sm" />
+                              <VoteButtons postId={post.slug ?? post.id} initialVotes={post.upvotes - post.downvotes} initialVote={post.myVote} variant="horizontal" size="sm" />
                             </div>
 
                             <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
@@ -188,6 +221,7 @@ export default async function PostPage({ params }: PostPageProps) {
                       comments={postComments}
                       postId={post.id}
                       postAuthorId={post.authorId}
+                      communitySlug={community?.slug ?? ""}
                       isQuestion={post.type === "question"}
                     />
                   </CardContent>

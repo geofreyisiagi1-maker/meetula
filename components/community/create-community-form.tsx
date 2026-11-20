@@ -9,29 +9,50 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { africanCountries, panAfricanScope } from "@/lib/african-countries"
+import { createCommunity } from "@/lib/api"
+import { CountryCombobox } from "@/components/community/country-combobox"
 
 export function CreateCommunityForm() {
   const router = useRouter()
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
-  const [country, setCountry] = useState<string>(panAfricanScope)
+  const [country, setCountry] = useState("")
+  const [profileImage, setProfileImage] = useState<File>()
+  const [coverImage, setCoverImage] = useState<File>()
+  const [rules, setRules] = useState("")
   const [slug, setSlug] = useState("")
   const [visibility, setVisibility] = useState<"public" | "private">("public")
-  const [profileImage, setProfileImage] = useState("")
-  const [coverImage, setCoverImage] = useState("")
-  const [rules, setRules] = useState("")
   const [accepted, setAccepted] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState("")
 
   function handleNameChange(value: string) {
     setName(value)
     if (!slug) setSlug(value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""))
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!name.trim() || !slug.trim() || !description.trim() || !country || !accepted) return
-    router.push(`/c/${slug}`)
+    if (!name.trim() || !slug.trim() || !description.trim() || !accepted) return
+    setIsSubmitting(true)
+    setError("")
+    try {
+      const community = await createCommunity({
+        name: name.trim(),
+        slug: slug.trim(),
+        description: description.trim(),
+        country: country.trim(),
+        rules: rules.split("\n").map((rule) => rule.trim()).filter(Boolean),
+        category: "Other",
+        visibility,
+        profileImage,
+        coverImage,
+      })
+      router.push(`/c/${community.slug}`)
+    } catch (createError) {
+      setError(createError instanceof Error ? createError.message : "Could not create community.")
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -58,11 +79,14 @@ export function CreateCommunityForm() {
                 <div className="flex flex-col gap-2"><Label htmlFor="community-slug">Community URL</Label><div className="flex h-10 items-center rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring"><span className="pl-3 text-sm text-muted-foreground">c/</span><Input id="community-slug" value={slug} onChange={(event) => setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} placeholder="your-community" className="border-0 shadow-none focus-visible:ring-0" required /></div></div>
               </div>
               <div className="flex flex-col gap-2"><Label htmlFor="community-description">Description</Label><Textarea id="community-description" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What brings your community together?" className="min-h-28 resize-y" required /><p className="text-xs text-muted-foreground">A short, clear description helps people know they&apos;ve found their place.</p></div>
-              <div className="flex flex-col gap-2"><Label htmlFor="community-country">Community scope</Label><select id="community-country" value={country} onChange={(event) => setCountry(event.target.value)} required className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><option value={panAfricanScope}>{panAfricanScope} — open across Africa</option>{africanCountries.map((countryName) => <option key={countryName} value={countryName}>{countryName}</option>)}</select><p className="flex items-start gap-2 text-xs text-muted-foreground"><Globe2 className="mt-0.5 size-3.5 shrink-0" />Pan-African is selected by default. Choose a country if your community is focused on a specific place.</p></div>
+              <div className="flex flex-col gap-2"><Label htmlFor="community-country">Country <span className="font-normal text-muted-foreground">(optional)</span></Label><CountryCombobox id="community-country" value={country} onChange={setCountry} placeholder="Choose a country" allLabel="Pan-African (no country)" /><p className="text-xs text-muted-foreground">Leave blank for a community serving people across Africa.</p></div>
             </section>
             <section className="flex flex-col gap-5 border-t pt-6" aria-labelledby="look-heading">
               <div><h2 id="look-heading" className="text-lg font-semibold">Give it a look</h2><p className="mt-1 text-sm text-muted-foreground">You can update these images any time.</p></div>
-              <div className="grid gap-5 sm:grid-cols-2"><div className="flex flex-col gap-2"><Label htmlFor="community-profile-image">Profile image URL <span className="font-normal text-muted-foreground">(optional)</span></Label><Input id="community-profile-image" type="url" value={profileImage} onChange={(event) => setProfileImage(event.target.value)} placeholder="https://..." /></div><div className="flex flex-col gap-2"><Label htmlFor="community-cover-image">Cover image URL <span className="font-normal text-muted-foreground">(optional)</span></Label><Input id="community-cover-image" type="url" value={coverImage} onChange={(event) => setCoverImage(event.target.value)} placeholder="https://..." /></div></div>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div className="flex flex-col gap-2"><Label htmlFor="community-profile-image">Community image (optional)</Label><Input id="community-profile-image" type="file" accept="image/*" onChange={(event) => setProfileImage(event.target.files?.[0])} /></div>
+                <div className="flex flex-col gap-2"><Label htmlFor="community-cover-image">Cover image (optional)</Label><Input id="community-cover-image" type="file" accept="image/*" onChange={(event) => setCoverImage(event.target.files?.[0])} /></div>
+              </div>
             </section>
             <section className="flex flex-col gap-4 border-t pt-6" aria-labelledby="visibility-heading">
               <div><h2 id="visibility-heading" className="text-lg font-semibold">Who can join?</h2><p className="mt-1 text-sm text-muted-foreground">Choose how people become members.</p></div>
@@ -73,11 +97,12 @@ export function CreateCommunityForm() {
             </section>
             <section className="flex flex-col gap-4 border-t pt-6" aria-labelledby="rules-heading">
               <div><h2 id="rules-heading" className="text-lg font-semibold">Set the tone</h2><p className="mt-1 text-sm text-muted-foreground">A few clear guidelines help everyone feel welcome.</p></div>
-              <div className="flex flex-col gap-2"><Label htmlFor="community-rules">Community rules <span className="font-normal text-muted-foreground">(optional)</span></Label><Textarea id="community-rules" value={rules} onChange={(event) => setRules(event.target.value)} placeholder="Add your rules, one per line. Meetula rules will always apply." className="min-h-24 resize-y" /></div>
+              <div className="flex flex-col gap-2"><Label htmlFor="community-rules">Community rules <span className="font-normal text-muted-foreground">(optional, one per line)</span></Label><Textarea id="community-rules" value={rules} onChange={(event) => setRules(event.target.value)} placeholder="Be respectful and stay on topic." className="min-h-24 resize-y" /></div>
             </section>
             <div className="flex flex-col gap-5 border-t pt-6">
               <label className="flex items-start gap-3 rounded-xl bg-muted/40 p-4 text-sm"><input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-primary" required /><span>I accept the <Link href="/rules" target="_blank" className="font-medium text-primary underline underline-offset-4">Meetula rules and regulations</Link> and agree to enforce them in this community.</span></label>
-              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"><Button type="button" variant="outline" asChild><Link href="/communities">Cancel</Link></Button><Button type="submit" disabled={!accepted || !country}>Create community</Button></div>
+              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"><Button type="button" variant="outline" asChild><Link href="/communities">Cancel</Link></Button><Button type="submit" disabled={!accepted || isSubmitting}>{isSubmitting ? "Creating…" : "Create community"}</Button></div>
             </div>
           </form>
         </div>

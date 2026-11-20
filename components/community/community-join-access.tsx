@@ -1,35 +1,52 @@
 "use client"
 
-import { useState } from "react"
-import { Check, Lock, UserPlus, X } from "lucide-react"
+import { useEffect, useState } from "react"
+import { Check, Lock, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { Community } from "@/lib/types"
-import { users } from "@/lib/mock-data"
+import { decideJoinRequest, getJoinRequests } from "@/lib/api"
+
+type JoinRequest = { id: string | number; user_id: string | number; username: string }
 
 export function CommunityJoinAccess({ community }: { community: Community }) {
-  const currentUserId = "1"
-  const canReview = community.ownerId === currentUserId || community.id === "1" || community.adminIds?.includes(currentUserId) || community.moderatorIds?.includes(currentUserId)
-  const [requested, setRequested] = useState(community.pendingMemberIds?.includes(currentUserId) ?? false)
-  const [pending, setPending] = useState(community.pendingMemberIds ?? ["3"])
-  const [members, setMembers] = useState(community.memberCount)
+  const canReview = community.owner?.username === "frontend-dev" ||
+    community.moderators?.some((moderator) => moderator.username === "frontend-dev")
+  const [pending, setPending] = useState<JoinRequest[]>([])
+  const [error, setError] = useState("")
 
-  if (community.visibility !== "private") return null
+  useEffect(() => {
+    if (!canReview || community.visibility !== "private") return
+    let active = true
+    getJoinRequests(community.slug)
+      .then((requests) => { if (active) setPending(requests) })
+      .catch((loadError: unknown) => { if (active) setError(loadError instanceof Error ? loadError.message : "Could not load join requests.") })
+    return () => { active = false }
+  }, [canReview, community.slug, community.visibility])
 
-  const approve = (id: string) => {
-    setPending((items) => items.filter((item) => item !== id))
-    setMembers((count) => count + 1)
+  if (community.visibility !== "private" || !canReview) return null
+
+  async function decide(userId: string | number, decision: "approve" | "reject") {
+    setError("")
+    try {
+      await decideJoinRequest(community.slug, String(userId), decision)
+      setPending((items) => items.filter((item) => item.user_id !== userId))
+    } catch (decisionError) {
+      setError(decisionError instanceof Error ? decisionError.message : "Could not update the join request.")
+    }
   }
-  const decline = (id: string) => setPending((items) => items.filter((item) => item !== id))
 
   return (
     <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3"><div className="rounded-xl bg-primary/10 p-2.5 text-primary"><Lock className="h-5 w-5" /></div><div><h2 className="font-semibold">Private community</h2><p className="text-sm text-muted-foreground">People need approval before they can join this community.</p></div></div>
-        <Badge variant="secondary">{members} members</Badge>
+        <div className="flex items-start gap-3"><div className="rounded-xl bg-primary/10 p-2.5 text-primary"><Lock className="h-5 w-5" /></div><div><h2 className="font-semibold">Private community requests</h2><p className="text-sm text-muted-foreground">Approve or decline membership requests for {community.name}.</p></div></div>
+        <Badge variant="secondary">{pending.length} pending</Badge>
       </div>
-      {!canReview && <Button className="mt-4" variant={requested ? "secondary" : "default"} onClick={() => setRequested(true)} disabled={requested}><UserPlus className="mr-2 h-4 w-4" />{requested ? "Join request pending" : "Request to join"}</Button>}
-      {canReview && <div className="mt-5"><h3 className="text-sm font-semibold">Pending requests ({pending.length})</h3><div className="mt-3 space-y-2">{pending.map((id) => { const user = users.find((item) => item.id === id); if (!user) return null; return <div key={id} className="flex items-center justify-between gap-3 rounded-xl border border-border/70 p-3"><div><p className="text-sm font-medium">{user.displayName}</p><p className="text-xs text-muted-foreground">@{user.username} wants to join</p></div><div className="flex gap-2"><Button size="sm" onClick={() => approve(id)}><Check className="mr-1 h-4 w-4" />Accept</Button><Button size="sm" variant="outline" onClick={() => decline(id)}><X className="mr-1 h-4 w-4" />Decline</Button></div></div>})}{pending.length === 0 && <p className="text-sm text-muted-foreground">No pending join requests.</p>}</div></div>}
+      {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+      <div className="mt-4 space-y-2">
+        {pending.map((request) => <div key={request.id} className="flex items-center justify-between gap-3 rounded-xl border border-border/70 p-3"><div><p className="text-sm font-medium">@{request.username}</p></div><div className="flex gap-2"><Button size="sm" onClick={() => decide(request.user_id, "approve")}><Check className="mr-1 h-4 w-4" />Accept</Button><Button size="sm" variant="outline" onClick={() => decide(request.user_id, "reject")}><X className="mr-1 h-4 w-4" />Decline</Button></div></div>)}
+        {pending.length === 0 && !error && <p className="text-sm text-muted-foreground">No pending join requests.</p>}
+      </div>
     </section>
   )
 }

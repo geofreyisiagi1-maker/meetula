@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import Image from "next/image"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Search, Bell, ChevronDown, User, Settings, LogOut, HelpCircle, Plus } from "lucide-react"
@@ -33,10 +34,15 @@ export function Header() {
     <header className="sticky top-0 z-50 border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4">
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
-            <span className="text-lg font-bold text-primary-foreground">M</span>
-          </div>
+        <Link href="/" aria-label="Meetula home" className="flex shrink-0 items-center gap-2">
+          <Image
+            src="/logo.png"
+            alt=""
+            width={40}
+            height={40}
+            priority
+            className="h-9 w-9 object-contain"
+          />
           <span className="hidden text-xl font-bold text-foreground sm:inline">
             Meetula
           </span>
@@ -93,9 +99,9 @@ export function Header() {
                   {currentUser.displayName.charAt(0)}
                 </AvatarFallback>
               </Avatar>
-              <span className="hidden text-sm font-medium lg:inline">
+              {/* <span className="hidden text-sm font-medium lg:inline">
                 {currentUser.displayName}
-              </span>
+              </span> */}
               <ChevronDown className="hidden h-4 w-4 lg:inline" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
@@ -110,10 +116,10 @@ export function Header() {
                   Profile
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem className="flex items-center gap-2">
+              {/* <DropdownMenuItem className="flex items-center gap-2">
                 <Settings className="h-4 w-4" />
                 Settings
-              </DropdownMenuItem>
+              </DropdownMenuItem> */}
               <DropdownMenuSeparator />
               <DropdownMenuItem className="flex items-center gap-2 text-destructive">
                 <LogOut className="h-4 w-4" />

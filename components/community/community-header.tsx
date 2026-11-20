@@ -1,9 +1,13 @@
+"use client"
+
+import { useState } from "react"
 import Link from "next/link"
 import { Users, TrendingUp } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import type { Community } from "@/lib/types"
+import { joinCommunity } from "@/lib/api"
 
 interface CommunityHeaderProps {
   community: Community
@@ -11,6 +15,21 @@ interface CommunityHeaderProps {
 }
 
 export function CommunityHeader({ community, showJoinAction = true }: CommunityHeaderProps) {
+  const [joinState, setJoinState] = useState<"idle" | "joined" | "pending">(
+    community.members?.some((member) => member.username === "frontend-dev") ? "joined" : "idle",
+  )
+  const [joinError, setJoinError] = useState("")
+
+  async function join() {
+    setJoinError("")
+    try {
+      const result = await joinCommunity(community.slug)
+      setJoinState(result.status === "pending" ? "pending" : "joined")
+    } catch (error) {
+      setJoinError(error instanceof Error ? error.message : "Could not join this community.")
+    }
+  }
+
   return (
     <Card className="overflow-hidden">
       {/* Banner */}
@@ -32,11 +51,12 @@ export function CommunityHeader({ community, showJoinAction = true }: CommunityH
               <p className="text-sm text-muted-foreground">c/{community.slug}</p>
             </div>
             {showJoinAction && (
-              <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
-                Join Community
+              <Button onClick={join} disabled={joinState !== "idle"} className="bg-primary text-primary-foreground hover:bg-primary/90">
+                {joinState === "joined" ? "Joined" : joinState === "pending" ? "Request pending" : "Join Community"}
               </Button>
             )}
           </div>
+          {joinError && <p role="alert" className="mt-2 text-sm text-destructive">{joinError}</p>}
 
           <p className="mt-3 text-sm text-muted-foreground">{community.description}</p>
 

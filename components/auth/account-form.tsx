@@ -93,7 +93,7 @@ export function AccountForm({ mode }: { mode: AccountFormMode }) {
                       {mode === "login" && <Link href="/reset-password" className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">Forgot password?</Link>}
                     </div>
                     <div className="relative">
-                      <Input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete={mode === "signup" ? "new-password" : "current-password"} placeholder="At least 8 characters" required minLength={mode === "signup" ? 8 : undefined} className="h-11 pr-11" />
+                      <Input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="At least 8 characters" required className="h-11 pr-11" />
                       <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={showPassword ? "Hide password" : "Show password"}>
                         {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                       </button>

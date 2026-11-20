@@ -1,11 +1,12 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { PostCard } from "./post-card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Flame, Clock, TrendingUp, Star } from "lucide-react"
-import { posts, getPostsByCommunity, getCommunityBySlug } from "@/lib/mock-data"
+import { getPosts } from "@/lib/api"
 import type { Post } from "@/lib/types"
+import { LogoLoader } from "@/components/ui/logo-loader"
 
 type SortOption = "hot" | "new" | "top" | "rising"
 
@@ -16,15 +17,20 @@ interface PostFeedProps {
 
 export function PostFeed({ communitySlug, showCommunity = true }: PostFeedProps) {
   const [sortBy, setSortBy] = useState<SortOption>("hot")
+  const [filteredPosts, setFilteredPosts] = useState<Post[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
 
-  // Filter posts by community if provided
-  let filteredPosts: Post[] = posts
-  if (communitySlug) {
-    const community = getCommunityBySlug(communitySlug)
-    if (community) {
-      filteredPosts = getPostsByCommunity(community.id)
-    }
-  }
+  useEffect(() => {
+    let active = true
+    getPosts(undefined, sortBy === "new" ? "-created_at" : sortBy === "top" ? "-score" : "-created_at")
+      .then((items) => {
+        if (active) setFilteredPosts(communitySlug ? items.filter((post) => post.community?.slug === communitySlug) : items)
+      })
+      .catch((loadError: unknown) => { if (active) setError(loadError instanceof Error ? loadError.message : "Could not load posts.") })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [communitySlug, sortBy])
 
   // Sort posts
   const sortedPosts = [...filteredPosts].sort((a, b) => {
@@ -75,13 +81,15 @@ export function PostFeed({ communitySlug, showCommunity = true }: PostFeedProps)
       </Tabs>
 
       {/* Posts */}
+      {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+      {loading && <LogoLoader message="Loading posts..." />}
       <div className="space-y-3">
         {sortedPosts.map((post) => (
           <PostCard key={post.id} post={post} showCommunity={showCommunity} />
         ))}
       </div>
 
-      {sortedPosts.length === 0 && (
+      {!loading && !error && sortedPosts.length === 0 && (
         <div className="py-12 text-center text-muted-foreground">
           <p>No posts yet. Be the first to share something!</p>
         </div>

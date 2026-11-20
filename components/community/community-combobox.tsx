@@ -6,7 +6,9 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { communities } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { getCommunities } from "@/lib/api"
+import type { Community } from "@/lib/types"
 
 interface CommunityComboboxProps {
   value: string
@@ -15,8 +17,18 @@ interface CommunityComboboxProps {
 
 export function CommunityCombobox({ value, onChange }: CommunityComboboxProps) {
   const [open, setOpen] = useState(false)
+  const [communities, setCommunities] = useState<Community[]>([])
+  const [error, setError] = useState("")
   const selected = communities.find((community) => community.slug === value)
-  const orderedCommunities = useMemo(() => [...communities].sort((a, b) => a.name.localeCompare(b.name)), [])
+  const orderedCommunities = useMemo(() => [...communities].sort((a, b) => a.name.localeCompare(b.name)), [communities])
+
+  useEffect(() => {
+    let active = true
+    getCommunities()
+      .then((items) => { if (active) setCommunities(items) })
+      .catch((loadError: unknown) => { if (active) setError(loadError instanceof Error ? loadError.message : "Could not load communities.") })
+    return () => { active = false }
+  }, [])
 
   function chooseCommunity(slug: string) {
     onChange(slug)
@@ -48,7 +60,7 @@ export function CommunityCombobox({ value, onChange }: CommunityComboboxProps) {
         <Command>
           <CommandInput placeholder="Search communities..." />
           <CommandList>
-            <CommandEmpty>No community found.</CommandEmpty>
+            <CommandEmpty>{error || "No community found."}</CommandEmpty>
             <CommandGroup heading="Communities">
               {orderedCommunities.map((community) => (
                 <CommandItem

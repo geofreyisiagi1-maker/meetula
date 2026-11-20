@@ -7,6 +7,11 @@ export type Category =
   | "Entertainment"
   | "Lifestyle"
   | "Education"
+  | "Health & Wellness"
+  | "Social"
+  | "Hobbies & Interests"
+  | "Professional"
+  | "Other"
 
 export interface Community {
   id: string
@@ -27,6 +32,11 @@ export interface Community {
   adminIds?: string[]
   moderatorIds?: string[]
   pendingMemberIds?: string[]
+  members?: User[]
+  moderators?: User[]
+  owner?: User
+  postCount?: number
+  rules?: string[]
 }
 
 export interface User {
@@ -44,6 +54,7 @@ export interface User {
 
 export interface Post {
   id: string
+  slug?: string
   title: string
   content: string
   type: "discussion" | "question"
@@ -56,6 +67,9 @@ export interface Post {
   commentCount: number
   isAnswered?: boolean
   createdAt: Date
+  author?: User
+  community?: Community
+  myVote?: number
 }
 
 export interface Comment {
@@ -68,6 +82,8 @@ export interface Comment {
   downvotes: number
   isAcceptedAnswer?: boolean
   createdAt: Date
+  author?: User
+  myVote?: number
 }
 
 export type SortOption = "hot" | "new" | "top"
