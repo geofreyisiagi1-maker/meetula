@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Home, Compass, Plus, Bell, User, HelpCircle } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useAuth } from "@/components/auth/auth-provider"
 
 const navItems = [
   { icon: Home, label: "Home", href: "/" },
@@ -16,11 +17,15 @@ const navItems = [
 
 export function MobileNav() {
   const pathname = usePathname()
+  const { user } = useAuth()
+  const visibleNavItems = user
+    ? navItems
+    : navItems.filter((item) => item.href === "/" || item.href === "/communities" || item.href === "/answers")
 
   return (
     <nav aria-label="Mobile navigation" className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
       <div className="flex items-center justify-around">
-        {navItems.map((item) => (
+        {visibleNavItems.map((item) => (
           <Link
             key={item.href}
             href={item.href}

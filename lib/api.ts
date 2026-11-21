@@ -1,6 +1,6 @@
 import type { Category, Comment, Community, Post, User } from "@/lib/types"
+import { API_BASE_URL, getAuthToken } from "@/lib/auth"
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000/api").replace(/\/$/, "")
 const DEV_USER_ENABLED = process.env.NEXT_PUBLIC_ENABLE_DEV_USER === "true"
 
 type ApiUser = {
@@ -111,7 +111,7 @@ function mapUser(user: ApiUser): User {
     id: String(user.id),
     username: user.username,
     displayName,
-    avatar: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(displayName)}`,
+    avatar: "/meetula-default-avatar.png",
     bio: "",
     karma: 0,
     joinedAt: new Date(0),
@@ -201,6 +201,8 @@ export function mapComments(comments: ApiComment[]): Comment[] {
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
   if (!(init.body instanceof FormData)) headers.set("Content-Type", "application/json")
+  const token = getAuthToken()
+  if (token) headers.set("Authorization", `Token ${token}`)
   if (DEV_USER_ENABLED) headers.set("X-Development-User", "enabled")
 
   let response: Response
