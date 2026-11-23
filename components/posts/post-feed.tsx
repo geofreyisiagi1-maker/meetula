@@ -59,7 +59,7 @@ export function PostFeed({ communitySlug, showCommunity = true }: PostFeedProps)
   return (
     <div className="space-y-4">
       {/* Sort Options */}
-      <Tabs value={sortBy} onValueChange={(v) => setSortBy(v as SortOption)}>
+      {/* <Tabs value={sortBy} onValueChange={(v) => setSortBy(v as SortOption)}>
         <TabsList className="w-full justify-start bg-card border border-border">
           <TabsTrigger value="hot" className="gap-1.5">
             <Flame className="h-4 w-4" />
@@ -78,7 +78,7 @@ export function PostFeed({ communitySlug, showCommunity = true }: PostFeedProps)
             <span className="hidden sm:inline">Rising</span>
           </TabsTrigger>
         </TabsList>
-      </Tabs>
+      </Tabs> */}
 
       {/* Posts */}
       {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}

@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import Image from "next/image"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Search, Bell, ChevronDown, User, Settings2, LogOut, HelpCircle, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -17,6 +17,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { useAuth } from "@/components/auth/auth-provider"
+import { getNotificationUnreadCount } from "@/lib/api"
 
 export function Header() {
   const router = useRouter()
@@ -24,8 +25,52 @@ export function Header() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [search, setSearch] = useState("")
   const [signOutError, setSignOutError] = useState("")
+  const [unreadCount, setUnreadCount] = useState<number | null>(null)
+  const [notificationError, setNotificationError] = useState("")
   const displayName = user ? [user.first_name, user.last_name].filter(Boolean).join(" ") || user.username : ""
   const avatar = user ? "/meetula-default-avatar.png" : ""
+
+  useEffect(() => {
+    if (loading) return
+    if (!user) {
+      setUnreadCount(0)
+      setNotificationError("")
+      return
+    }
+
+    let active = true
+    const refreshUnreadCount = () => {
+      getNotificationUnreadCount()
+        .then(({ unread_count }) => {
+          if (active) {
+            setUnreadCount(unread_count)
+            setNotificationError("")
+          }
+        })
+        .catch((error: unknown) => {
+          if (active) {
+            setNotificationError(error instanceof Error ? error.message : "Could not load notification count.")
+          }
+        })
+    }
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") refreshUnreadCount()
+    }
+
+    refreshUnreadCount()
+    const intervalId = window.setInterval(refreshUnreadCount, 60_000)
+    window.addEventListener("focus", refreshUnreadCount)
+    window.addEventListener("notifications:updated", refreshUnreadCount)
+    document.addEventListener("visibilitychange", refreshWhenVisible)
+
+    return () => {
+      active = false
+      window.clearInterval(intervalId)
+      window.removeEventListener("focus", refreshUnreadCount)
+      window.removeEventListener("notifications:updated", refreshUnreadCount)
+      document.removeEventListener("visibilitychange", refreshWhenVisible)
+    }
+  }, [loading, user])
 
   function submitSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -87,11 +132,16 @@ export function Header() {
                 </Link>
               </Button>
               <Button variant="ghost" size="icon" className="relative" asChild>
-                <Link href="/notifications" aria-label="Notifications">
+                <Link
+                  href="/notifications"
+                  aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
+                >
                   <Bell className="h-5 w-5" />
-                  <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 text-xs flex items-center justify-center bg-accent text-accent-foreground">
-                    3
-                  </Badge>
+                  {unreadCount !== null && unreadCount > 0 && (
+                    <Badge className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent p-0 text-xs text-accent-foreground">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </Badge>
+                  )}
                 </Link>
               </Button>
             </>
@@ -155,6 +205,7 @@ export function Header() {
         </div>
       </div>
       {signOutError && <p role="alert" className="mx-auto max-w-7xl px-4 pb-2 text-right text-xs text-destructive">{signOutError}</p>}
+      {notificationError && <p role="alert" className="mx-auto max-w-7xl px-4 pb-2 text-right text-xs text-destructive">{notificationError}</p>}
 
       {/* Mobile Search Bar */}
       {searchOpen && (

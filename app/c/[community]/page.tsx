@@ -1,5 +1,5 @@
-import Link from "next/link"
 import type { Metadata } from "next"
+import Link from "next/link"
 import { Plus } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { Sidebar } from "@/components/layout/sidebar"
@@ -7,6 +7,7 @@ import { MobileNav } from "@/components/layout/mobile-nav"
 import { CommunityHeader } from "@/components/community/community-header"
 import { CommunityFeed } from "@/components/community/community-feed"
 import { CommunityJoinAccess } from "@/components/community/community-join-access"
+import { CommunityManageLink } from "@/components/community/community-manage-link"
 import { CommunityRules } from "@/components/community/community-rules"
 import { TrendingTopics } from "@/components/trending/trending-topics"
 import { Button } from "@/components/ui/button"
@@ -57,8 +58,6 @@ export default async function CommunityPage({ params }: CommunityPageProps) {
     return <main className="mx-auto max-w-2xl p-8 text-center"><h1 className="text-xl font-semibold">Community unavailable</h1><p role="alert" className="mt-2 text-sm text-muted-foreground">{message}</p></main>
   }
 
-  const canManage = community.owner?.username === "frontend-dev"
-
   return (
     <div className="min-h-screen bg-background">
       <Header />
@@ -68,7 +67,7 @@ export default async function CommunityPage({ params }: CommunityPageProps) {
           <div className="mx-auto w-full max-w-4xl px-3 py-4 sm:px-4">
             {/* Community Header */}
             <CommunityHeader community={community} />
-            {canManage && <div className="mt-3 flex justify-end"><Link href={`/c/${community.slug}/manage`}><Button variant="outline" size="sm">Manage community</Button></Link></div>}
+            <CommunityManageLink community={community} />
 
             <section className="mt-4 space-y-4">
               <div className="rounded-2xl border border-border/70 bg-card p-4">

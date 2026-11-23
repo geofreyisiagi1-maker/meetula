@@ -1,6 +1,10 @@
+"use client"
+
 import Link from "next/link"
-import { notFound } from "next/navigation"
+import { useEffect, useState } from "react"
+import { useParams } from "next/navigation"
 import { ArrowLeft, Calendar, MapPin, Link as LinkIcon, Award, MessageSquare } from "lucide-react"
+import { useAuth } from "@/components/auth/auth-provider"
 import { Header } from "@/components/layout/header"
 import { Sidebar } from "@/components/layout/sidebar"
 import { MobileNav } from "@/components/layout/mobile-nav"
@@ -10,44 +14,46 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ProfileActivityTabs } from "@/components/profile/profile-activity-tabs"
 import { ProfilePrivacyProvider } from "@/components/profile/profile-privacy-context"
-import { users, posts, comments, communities } from "@/lib/mock-data"
+import { getProfile } from "@/lib/api"
+import type { ProfileData } from "@/lib/types"
 
-interface ProfilePageProps {
-  params: Promise<{ username: string }>
-}
+export default function ProfilePage() {
+  const { username } = useParams<{ username: string }>()
+  const { user } = useAuth()
+  const [profile, setProfile] = useState<ProfileData | null>(null)
+  const [error, setError] = useState("")
 
-export async function generateMetadata({ params }: ProfilePageProps) {
-  const { username } = await params
-  const user = users.find((item) => item.username === username)
-  return { title: user ? `${user.displayName} (@${user.username}) | Meetula` : "Profile | Meetula", description: user?.bio ?? "Meetula community member profile." }
-}
+  useEffect(() => {
+    let active = true
+    setProfile(null)
+    setError("")
+    getProfile(username)
+      .then((data) => {
+        if (active) setProfile(data)
+      })
+      .catch((loadError: unknown) => {
+        if (active) setError(loadError instanceof Error ? loadError.message : "Could not load this profile.")
+      })
+    return () => {
+      active = false
+    }
+  }, [username])
 
-export default async function ProfilePage({ params }: ProfilePageProps) {
-  const { username } = await params
-  const user = users.find((u) => u.username === username)
-
-  if (!user) {
-    notFound()
+  if (!profile) {
+    return (
+      <main className="mx-auto max-w-2xl p-8 text-center">
+        <h1 className="text-xl font-semibold">{error ? "Profile unavailable" : "Loading profile..."}</h1>
+        {error && <p role="alert" className="mt-2 text-sm text-muted-foreground">{error}</p>}
+      </main>
+    )
   }
 
-  const userPosts = posts.filter((p) => p.authorId === user.id)
-  const userComments = comments.filter((comment) => comment.authorId === user.id)
-  const isOwnProfile = user.id === "1"
-  // Demo membership is inferred from authored posts and community roles.
-  const joinedCommunities = communities.filter((community) =>
-    posts.some((post) => post.authorId === user.id && post.communityId === community.id),
-  )
-  const createdCommunities = communities.filter((community) => community.ownerId === user.id)
-  const managedCommunities = communities.filter(
-    (community) => community.adminIds?.includes(user.id) || community.moderatorIds?.includes(user.id),
-  )
-  const userCommunities = Array.from(
-    new Map([...joinedCommunities, ...createdCommunities, ...managedCommunities].map((community) => [community.id, community])).values(),
-  )
-
-  const formatJoinDate = (date: Date) => {
-    return date.toLocaleDateString("en-UG", { month: "long", year: "numeric" })
-  }
+  const profileUser = profile.user
+  const userPosts = profile.posts
+  const userComments = profile.comments
+  const userCommunities = profile.communities
+  const isOwnProfile = String(user?.id) === profileUser.id
+  const formatJoinDate = (date: Date) => date.toLocaleDateString("en-UG", { month: "long", year: "numeric" })
 
   return (
     <div className="min-h-screen bg-background">
@@ -65,7 +71,7 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
               Back to Home
             </Link>
 
-            <ProfilePrivacyProvider isOwner={isOwnProfile} initialVisibility={user.activityVisibility ?? "public"}>
+            <ProfilePrivacyProvider isOwner={isOwnProfile} initialVisibility={profileUser.activityVisibility ?? "public"}>
               <div className="flex min-w-0 gap-4">
               {/* Main Content */}
               <div className="min-w-0 flex-1 space-y-4">
@@ -78,9 +84,9 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
                     {/* Avatar */}
                     <div className="absolute -top-12 left-4">
                       <Avatar className="h-24 w-24 border-4 border-card">
-                        <AvatarImage src={user.avatar} />
+                        <AvatarImage src={profileUser.avatar} />
                         <AvatarFallback className="text-3xl bg-primary text-primary-foreground">
-                          {user.displayName.charAt(0)}
+                          {profileUser.displayName.charAt(0)}
                         </AvatarFallback>
                       </Avatar>
                     </div>
@@ -88,29 +94,29 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
                       <div className="pt-14 pb-2">
                       <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
                         <div className="min-w-0">
-                          <h1 className="break-words text-xl font-bold text-foreground sm:text-2xl">{user.displayName}</h1>
-                          <p className="text-muted-foreground">@{user.username}</p>
+                          <h1 className="break-words text-xl font-bold text-foreground sm:text-2xl">{profileUser.displayName}</h1>
+                          <p className="text-muted-foreground">@{profileUser.username}</p>
                         </div>
                       </div>
 
-                      {user.bio && (
-                        <p className="mt-3 text-foreground">{user.bio}</p>
+                      {profileUser.bio && (
+                        <p className="mt-3 text-foreground">{profileUser.bio}</p>
                       )}
 
                       <div className="mt-4 flex flex-wrap gap-4 text-sm text-muted-foreground">
-                        {user.location && (
+                        {profileUser.location && (
                           <div className="flex items-center gap-1.5">
                             <MapPin className="h-4 w-4" />
-                            <span>{user.location}</span>
+                            <span>{profileUser.location}</span>
                           </div>
                         )}
                         <div className="flex items-center gap-1.5">
                           <Calendar className="h-4 w-4" />
-                          <span>Joined {formatJoinDate(user.joinedAt)}</span>
+                          <span>Joined {formatJoinDate(profileUser.joinedAt)}</span>
                         </div>
-                        {user.website && (
+                        {profileUser.website && (
                           <a
-                            href={user.website}
+                            href={profileUser.website}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="flex items-center gap-1.5 text-primary hover:underline"
@@ -140,7 +146,7 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
                             <p className="text-sm text-muted-foreground">Manage your profile and activity visibility.</p>
                             <Button asChild variant="outline" size="sm"><Link href="/settings">Settings</Link></Button>
                           </div>
-                          <div className="mt-3"><ProfileEditor user={user} /></div>
+                          <div className="mt-3"><ProfileEditor user={profileUser} /></div>
                         </div>
                       )}
                     </div>
@@ -168,7 +174,7 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
                         <div className="min-w-0">
                           <p className="text-sm font-medium truncate">{community.name}</p>
                           <p className="text-xs text-muted-foreground">
-                            {community.ownerId === user.id ? "Created by you" : community.adminIds?.includes(user.id) ? "Admin" : community.moderatorIds?.includes(user.id) ? "Moderator" : `${community.memberCount.toLocaleString()} members`}
+                            {community.ownerId === profileUser.id ? "Created by this member" : community.moderatorIds?.includes(profileUser.id) ? "Moderator" : `${community.memberCount.toLocaleString()} members`}
                           </p>
                         </div>
                       </Link>

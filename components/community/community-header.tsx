@@ -1,13 +1,15 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { Users, TrendingUp } from "lucide-react"
+import { useAuth } from "@/components/auth/auth-provider"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import type { Community } from "@/lib/types"
-import { joinCommunity } from "@/lib/api"
+import { joinCommunity, leaveCommunity } from "@/lib/api"
 
 interface CommunityHeaderProps {
   community: Community
@@ -15,20 +17,65 @@ interface CommunityHeaderProps {
 }
 
 export function CommunityHeader({ community, showJoinAction = true }: CommunityHeaderProps) {
+  const router = useRouter()
+  const { user } = useAuth()
   const [joinState, setJoinState] = useState<"idle" | "joined" | "pending">(
-    community.members?.some((member) => member.username === "frontend-dev") ? "joined" : "idle",
+    "idle",
   )
+  const [isUpdatingMembership, setIsUpdatingMembership] = useState(false)
+  const [memberCount, setMemberCount] = useState(community.memberCount)
   const [joinError, setJoinError] = useState("")
 
+  useEffect(() => {
+    const isMember = Boolean(
+      user && (
+        String(user.id) === community.ownerId
+        || community.members?.some((member) => member.id === String(user.id))
+      ),
+    )
+    setJoinState(isMember ? "joined" : "idle")
+  }, [community.members, community.ownerId, user])
+
+  useEffect(() => {
+    setMemberCount(community.memberCount)
+  }, [community.memberCount])
+
   async function join() {
+    if (isUpdatingMembership) return
+    setIsUpdatingMembership(true)
     setJoinError("")
     try {
       const result = await joinCommunity(community.slug)
-      setJoinState(result.status === "pending" ? "pending" : "joined")
+      if (result.status === "pending") {
+        setJoinState("pending")
+      } else {
+        setJoinState("joined")
+        setMemberCount((count) => count + 1)
+      }
     } catch (error) {
       setJoinError(error instanceof Error ? error.message : "Could not join this community.")
+    } finally {
+      setIsUpdatingMembership(false)
     }
   }
+
+  async function leave() {
+    if (isUpdatingMembership) return
+    setIsUpdatingMembership(true)
+    setJoinError("")
+    try {
+      await leaveCommunity(community.slug)
+      setJoinState("idle")
+      setMemberCount((count) => Math.max(0, count - 1))
+      if (community.visibility === "private") router.push("/communities")
+    } catch (error) {
+      setJoinError(error instanceof Error ? error.message : "Could not leave this community.")
+    } finally {
+      setIsUpdatingMembership(false)
+    }
+  }
+
+  const isOwner = user?.id === community.ownerId
 
   return (
     <Card className="overflow-hidden">
@@ -50,9 +97,19 @@ export function CommunityHeader({ community, showJoinAction = true }: CommunityH
               <h1 className="break-words text-xl font-bold text-foreground sm:text-2xl">{community.name}</h1>
               <p className="text-sm text-muted-foreground">c/{community.slug}</p>
             </div>
-            {showJoinAction && (
-              <Button onClick={join} disabled={joinState !== "idle"} className="bg-primary text-primary-foreground hover:bg-primary/90">
-                {joinState === "joined" ? "Joined" : joinState === "pending" ? "Request pending" : "Join Community"}
+            {showJoinAction && isOwner && (
+              <p className="text-sm text-muted-foreground">
+                You own this community. Transfer ownership before leaving.
+              </p>
+            )}
+            {showJoinAction && !isOwner && joinState === "joined" && (
+              <Button onClick={leave} disabled={isUpdatingMembership} variant="outline">
+                {isUpdatingMembership ? "Leaving..." : "Leave Community"}
+              </Button>
+            )}
+            {showJoinAction && !isOwner && joinState !== "joined" && (
+              <Button onClick={join} disabled={joinState === "pending" || isUpdatingMembership} className="bg-primary text-primary-foreground hover:bg-primary/90">
+                {isUpdatingMembership ? "Joining..." : joinState === "pending" ? "Request pending" : "Join Community"}
               </Button>
             )}
           </div>
@@ -63,7 +120,7 @@ export function CommunityHeader({ community, showJoinAction = true }: CommunityH
           <div className="mt-4 flex flex-wrap gap-4 text-sm">
             <div className="flex items-center gap-1.5">
               <Users className="h-4 w-4 text-muted-foreground" />
-              <span className="font-semibold">{community.memberCount.toLocaleString()}</span>
+              <span className="font-semibold">{memberCount.toLocaleString()}</span>
               <span className="text-muted-foreground">members</span>
             </div>
             <div className="flex items-center gap-1.5">

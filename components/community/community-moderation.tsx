@@ -2,13 +2,19 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { ClipboardList, MessageSquare, ShieldAlert, Trash2 } from "lucide-react"
+import { useAuth } from "@/components/auth/auth-provider"
 import { Button } from "@/components/ui/button"
 import type { Comment, Community, Post } from "@/lib/types"
 import { deleteComment, deletePost, getCommunityPosts, getPostComments } from "@/lib/api"
 
 export function CommunityModeration({ community }: { community: Community }) {
-  const canModerate = community.owner?.username === "frontend-dev" ||
-    community.moderators?.some((moderator) => moderator.username === "frontend-dev")
+  const { user } = useAuth()
+  const canModerate = Boolean(
+    user && (
+      String(user.id) === community.ownerId
+      || community.moderatorIds?.includes(String(user.id))
+    ),
+  )
   const [communityPosts, setCommunityPosts] = useState<Post[]>([])
   const [communityComments, setCommunityComments] = useState<Comment[]>([])
   const [error, setError] = useState("")

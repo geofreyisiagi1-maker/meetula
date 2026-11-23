@@ -52,6 +52,26 @@ export interface User {
   activityVisibility?: "public" | "hidden"
 }
 
+export interface ProfileData {
+  user: User
+  posts: Post[]
+  comments: Comment[]
+  communities: Community[]
+}
+
+export interface Notification {
+  id: string
+  type: string
+  message: string
+  actor: User | null
+  targetType: string | null
+  targetId: string | null
+  targetUrl: string | null
+  isRead: boolean
+  createdAt: Date
+  readAt: Date | null
+}
+
 export interface Post {
   id: string
   slug?: string
@@ -66,6 +86,7 @@ export interface Post {
   downvotes: number
   commentCount: number
   isAnswered?: boolean
+  acceptedAnswerId?: string
   createdAt: Date
   author?: User
   community?: Community
@@ -78,6 +99,8 @@ export interface Comment {
   authorId: string
   postId: string
   parentId?: string
+  postTitle?: string
+  postSlug?: string
   upvotes: number
   downvotes: number
   isAcceptedAnswer?: boolean

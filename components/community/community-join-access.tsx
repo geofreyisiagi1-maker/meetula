@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { Check, Lock, X } from "lucide-react"
+import { useAuth } from "@/components/auth/auth-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { Community } from "@/lib/types"
@@ -10,8 +11,13 @@ import { decideJoinRequest, getJoinRequests } from "@/lib/api"
 type JoinRequest = { id: string | number; user_id: string | number; username: string }
 
 export function CommunityJoinAccess({ community }: { community: Community }) {
-  const canReview = community.owner?.username === "frontend-dev" ||
-    community.moderators?.some((moderator) => moderator.username === "frontend-dev")
+  const { user } = useAuth()
+  const canReview = Boolean(
+    user && (
+      String(user.id) === community.ownerId
+      || community.moderatorIds?.includes(String(user.id))
+    ),
+  )
   const [pending, setPending] = useState<JoinRequest[]>([])
   const [error, setError] = useState("")
 

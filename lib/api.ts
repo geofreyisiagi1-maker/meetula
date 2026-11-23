@@ -1,4 +1,4 @@
-import type { Category, Comment, Community, Post, User } from "@/lib/types"
+import type { Category, Comment, Community, Notification, Post, ProfileData, User } from "@/lib/types"
 import { API_BASE_URL, getAuthToken } from "@/lib/auth"
 
 const DEV_USER_ENABLED = process.env.NEXT_PUBLIC_ENABLE_DEV_USER === "true"
@@ -46,6 +46,8 @@ type ApiPost = {
   score: number
   my_vote: number
   comment_count: number
+  accepted_answer?: number | string | null
+  is_answered?: boolean
   comments?: ApiComment[]
 }
 type ApiReply = {
@@ -70,6 +72,15 @@ type ApiComment = {
   downvotes: number
   my_vote: number
   created_at: string
+  is_accepted_answer?: boolean
+  post_title?: string
+  post_slug?: string
+}
+type ApiProfile = {
+  user: ApiUser & { date_joined: string }
+  posts: ApiPost[]
+  comments: ApiComment[]
+  communities: ApiCommunity[]
 }
 type ApiJoinRequest = {
   id: number | string
@@ -77,7 +88,22 @@ type ApiJoinRequest = {
   username: string
   created_at: string
 }
+type ApiNotification = {
+  id: number | string
+  notification_type: string
+  message: string
+  actor: ApiUser | null
+  target_type: string | null
+  target_id: number | string | null
+  target_url: string | null
+  is_read: boolean
+  created_at: string
+  read_at: string | null
+}
 type ApiList<T> = T[] | { results: T[]; next: string | null }
+
+const replyClientId = (id: number | string) => `reply:${id}`
+const replyApiId = (id: string) => id.startsWith("reply:") ? id.slice("reply:".length) : id
 
 const categoryMap: Record<string, Category> = {
   TECH: "Technology",
@@ -118,7 +144,31 @@ function mapUser(user: ApiUser): User {
   }
 }
 
+function mapNotification(notification: ApiNotification): Notification {
+  return {
+    id: String(notification.id),
+    type: notification.notification_type,
+    message: notification.message,
+    actor: notification.actor ? mapUser(notification.actor) : null,
+    targetType: notification.target_type,
+    targetId: notification.target_id == null ? null : String(notification.target_id),
+    targetUrl: notification.target_url,
+    isRead: notification.is_read,
+    createdAt: new Date(notification.created_at),
+    readAt: notification.read_at ? new Date(notification.read_at) : null,
+  }
+}
+
 export function mapCommunity(data: ApiCommunity): Community {
+  const moderatorsById = new Map<string, ApiUser>()
+  for (const moderator of data.moderators) {
+    moderatorsById.set(String(moderator.id), moderator)
+  }
+  // The creator is always a moderator. Keeping the owner in this derived list
+  // also makes existing communities work while the backend is updated.
+  moderatorsById.set(String(data.owner.id), data.owner)
+  const moderators = Array.from(moderatorsById.values())
+
   return {
     id: String(data.id),
     name: data.name,
@@ -135,9 +185,9 @@ export function mapCommunity(data: ApiCommunity): Community {
     profileImage: data.profile_image ?? undefined,
     visibility: data.visibility,
     ownerId: String(data.owner.id),
-    moderatorIds: data.moderators.map((moderator) => String(moderator.id)),
+    moderatorIds: moderators.map((moderator) => String(moderator.id)),
     members: data.members.map(mapUser),
-    moderators: data.moderators.map(mapUser),
+    moderators: moderators.map(mapUser),
     owner: mapUser(data.owner),
     postCount: data.post_count,
   }
@@ -161,18 +211,20 @@ function mapPost(data: ApiPost, community?: Community): Post {
     downvotes: data.downvotes,
     myVote: data.my_vote,
     commentCount: data.comment_count,
+    isAnswered: data.is_answered ?? data.accepted_answer != null,
+    acceptedAnswerId: data.accepted_answer == null ? undefined : String(data.accepted_answer),
     createdAt: new Date(data.created_at),
   }
 }
 
 function mapReply(reply: ApiReply, postId: string, rootCommentId: string): Comment[] {
   const mapped: Comment = {
-    id: String(reply.id),
+    id: replyClientId(reply.id),
     content: reply.content,
     authorId: String(reply.author.id),
     author: mapUser(reply.author),
     postId,
-    parentId: reply.parent_reply == null ? rootCommentId : String(reply.parent_reply),
+    parentId: reply.parent_reply == null ? rootCommentId : replyClientId(reply.parent_reply),
     upvotes: reply.upvotes,
     downvotes: reply.downvotes,
     myVote: reply.my_vote,
@@ -193,6 +245,9 @@ export function mapComments(comments: ApiComment[]): Comment[] {
       downvotes: comment.downvotes,
       myVote: comment.my_vote,
       createdAt: new Date(comment.created_at),
+      isAcceptedAnswer: comment.is_accepted_answer ?? false,
+      postTitle: comment.post_title,
+      postSlug: comment.post_slug,
     }
     return [root, ...comment.replies.flatMap((reply) => mapReply(reply, root.postId, root.id))]
   })
@@ -254,6 +309,26 @@ function toQueryString(values: Record<string, string | undefined>): string {
   return value ? `?${value}` : ""
 }
 
+export async function getNotifications(): Promise<Notification[]> {
+  const data = await getAll<ApiNotification>("/notifications/")
+  return data.map(mapNotification)
+}
+
+export function getNotificationUnreadCount(): Promise<{ unread_count: number }> {
+  return request("/notifications/unread_count/")
+}
+
+export async function markNotificationRead(id: string): Promise<Notification> {
+  const data = await request<ApiNotification>(`/notifications/${encodeURIComponent(id)}/read/`, {
+    method: "POST",
+  })
+  return mapNotification(data)
+}
+
+export function markAllNotificationsRead(): Promise<{ marked_read: number }> {
+  return request("/notifications/read_all/", { method: "POST" })
+}
+
 export async function getCommunities(search?: string): Promise<Community[]> {
   const data = await getAll<ApiCommunity>(`/communities/${toQueryString({ search })}`)
   return data.map(mapCommunity)
@@ -262,6 +337,22 @@ export async function getCommunities(search?: string): Promise<Community[]> {
 export async function getCommunity(slug: string): Promise<Community> {
   const data = await request<ApiCommunity>(`/communities/${encodeURIComponent(slug)}/`)
   return mapCommunity(data)
+}
+
+export async function getProfile(username: string): Promise<ProfileData> {
+  const data = await request<ApiProfile>(`/profiles/${encodeURIComponent(username)}/`)
+  const communities = data.communities.map(mapCommunity)
+  const communitiesById = new Map(communities.map((community) => [community.id, community]))
+
+  return {
+    user: {
+      ...mapUser(data.user),
+      joinedAt: new Date(data.user.date_joined),
+    },
+    posts: data.posts.map((post) => mapPost(post, communitiesById.get(String(post.community)))),
+    comments: mapComments(data.comments),
+    communities,
+  }
 }
 
 export async function createCommunity(input: {
@@ -290,7 +381,20 @@ export async function createCommunity(input: {
     method: "POST",
     body,
   })
-  return mapCommunity(data)
+
+  const community = mapCommunity(data)
+  const ownerIsModerator = data.moderators.some(
+    (moderator) => String(moderator.id) === String(data.owner.id),
+  )
+  if (!ownerIsModerator && community.ownerId) {
+    try {
+      return await addModerator(community.slug, community.ownerId)
+    } catch {
+      // Keep the create flow usable if the backend cannot persist the role yet.
+      // mapCommunity still exposes the owner as a moderator in the UI.
+    }
+  }
+  return community
 }
 
 export async function updateCommunity(slug: string, input: {
@@ -320,6 +424,21 @@ export async function updateCommunity(slug: string, input: {
 
 export async function joinCommunity(slug: string): Promise<{ detail: string; status?: string }> {
   return request(`/communities/${encodeURIComponent(slug)}/join/`, { method: "POST", body: "{}" })
+}
+
+export async function leaveCommunity(slug: string): Promise<{ detail: string }> {
+  return request(`/communities/${encodeURIComponent(slug)}/leave/`, { method: "POST", body: "{}" })
+}
+
+export async function transferCommunityOwnership(slug: string, userId: string): Promise<Community> {
+  const data = await request<ApiCommunity>(
+    `/communities/${encodeURIComponent(slug)}/transfer-ownership/`,
+    {
+      method: "POST",
+      body: JSON.stringify({ user_id: userId }),
+    },
+  )
+  return mapCommunity(data)
 }
 
 async function ensureMembership(slug: string): Promise<void> {
@@ -388,6 +507,18 @@ export async function updatePost(slug: string, input: { title: string; content: 
   return mapPost(data)
 }
 
+export async function setAcceptedAnswer(postId: string, commentId?: string): Promise<void> {
+  const path = `/posts/${encodeURIComponent(postId)}/accept-answer/`
+  if (commentId) {
+    await request(path, {
+      method: "POST",
+      body: JSON.stringify({ comment_id: commentId }),
+    })
+    return
+  }
+  await request(path, { method: "DELETE" })
+}
+
 export async function getPostComments(postId: string): Promise<Comment[]> {
   const data = await getAll<ApiComment>(`/comments/?post=${encodeURIComponent(postId)}&ordering=created_at`)
   return mapComments(data)
@@ -409,16 +540,16 @@ export async function createReply(commentId: string, content: string, communityS
     body: JSON.stringify({
       comment: commentId,
       content,
-      ...(parentReplyId ? { parent_reply: parentReplyId } : {}),
+      ...(parentReplyId ? { parent_reply: replyApiId(parentReplyId) } : {}),
     }),
   })
   return {
-    id: String(data.id),
+    id: replyClientId(data.id),
     content: data.content,
     authorId: String(data.author.id),
     author: mapUser(data.author),
     postId: String(data.comment),
-    parentId: data.parent_reply == null ? String(data.comment) : String(data.parent_reply),
+    parentId: data.parent_reply == null ? String(data.comment) : replyClientId(data.parent_reply),
     upvotes: data.upvotes,
     downvotes: data.downvotes,
     myVote: data.my_vote,
@@ -442,11 +573,11 @@ export async function updateComment(commentId: string, content: string): Promise
 }
 
 export async function deleteReply(replyId: string): Promise<void> {
-  await request(`/replies/${encodeURIComponent(replyId)}/`, { method: "DELETE" })
+  await request(`/replies/${encodeURIComponent(replyApiId(replyId))}/`, { method: "DELETE" })
 }
 
 export async function updateReply(replyId: string, content: string): Promise<void> {
-  await request(`/replies/${encodeURIComponent(replyId)}/`, {
+  await request(`/replies/${encodeURIComponent(replyApiId(replyId))}/`, {
     method: "PATCH",
     body: JSON.stringify({ content }),
   })
@@ -460,7 +591,7 @@ export async function voteComment(commentId: string, value: -1 | 0 | 1): Promise
 }
 
 export async function voteReply(replyId: string, value: -1 | 0 | 1): Promise<{ score: number; my_vote: number }> {
-  return request(`/replies/${encodeURIComponent(replyId)}/vote/`, {
+  return request(`/replies/${encodeURIComponent(replyApiId(replyId))}/vote/`, {
     method: "POST",
     body: JSON.stringify({ value }),
   })

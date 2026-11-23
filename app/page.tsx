@@ -26,7 +26,7 @@ export default function HomePage() {
     }
 
   return (
-    <div className="min-h-screen bg-background pb-16 lg:pb-0">
+    <div className="min-h-screen pb-16 lg:pb-0">
       <Header />
 
       <main className="mx-auto max-w-7xl px-4 py-6">
@@ -112,7 +112,7 @@ export default function HomePage() {
             </div>
 
             {/* Post Feed */}
-            {/* <PostFeed /> */}
+            <PostFeed />
           </div>
 
           {/* Right Sidebar - Desktop */}

@@ -6,7 +6,6 @@ import { PostCard } from "@/components/posts/post-card"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { getPostById } from "@/lib/mock-data"
 import type { Comment, Post } from "@/lib/types"
 import { useProfilePrivacy } from "./profile-privacy-context"
 
@@ -51,7 +50,6 @@ export function ProfileActivityTabs({ posts, comments }: { posts: Post[]; commen
 
         <TabsContent value="comments" className="mt-4 space-y-3">
           {comments.length > 0 ? comments.map((comment) => {
-            const parentPost = getPostById(comment.postId)
             return (
               <Card key={comment.id}>
                 <CardContent className="space-y-3 p-4">
@@ -61,7 +59,7 @@ export function ProfileActivityTabs({ posts, comments }: { posts: Post[]; commen
                     {comment.isAcceptedAnswer && <Badge variant="secondary">Accepted answer</Badge>}
                   </div>
                   <p className="text-sm leading-relaxed text-foreground">{comment.content}</p>
-                  {parentPost && <Link href={`/post/${parentPost.id}#comments`} className="text-sm font-medium text-primary hover:underline">In response to: {parentPost.title}</Link>}
+                  {comment.postTitle && <Link href={`/post/${comment.postSlug ?? comment.postId}#comments`} className="text-sm font-medium text-primary hover:underline">In response to: {comment.postTitle}</Link>}
                 </CardContent>
               </Card>
             )

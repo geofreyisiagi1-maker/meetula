@@ -57,10 +57,10 @@ export function VoteButtons({
         size="icon"
         className={cn(
           buttonSize,
-          "rounded-full transition-colors",
+          "rounded-full bg-primary/10 transition-colors",
           userVote === 1
-            ? "bg-primary/10 text-primary hover:bg-primary/20"
-            : "text-muted-foreground hover:text-primary hover:bg-primary/10"
+            ? "text-primary hover:bg-primary/20"
+            : "text-muted-foreground hover:text-primary hover:bg-primary/20"
         )}
         onClick={() => handleVote(1)}
         aria-label="Upvote"
@@ -85,10 +85,10 @@ export function VoteButtons({
         size="icon"
         className={cn(
           buttonSize,
-          "rounded-full transition-colors",
+          "rounded-full bg-accent/10 transition-colors",
           userVote === -1
-            ? "bg-accent/10 text-accent hover:bg-accent/20"
-            : "text-muted-foreground hover:text-accent hover:bg-accent/10"
+            ? "text-accent hover:bg-accent/20"
+            : "text-muted-foreground hover:text-accent hover:bg-accent/20"
         )}
         onClick={() => handleVote(-1)}
         aria-label="Downvote"

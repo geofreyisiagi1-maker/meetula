@@ -2,15 +2,17 @@
 
 import Link from "next/link"
 import Image from "next/image"
-import { MessageSquare, Share2, Bookmark, MoreHorizontal, Check, MapPin } from "lucide-react"
+import { useState } from "react"
+import { MessageSquare, Share2, Bookmark, MoreHorizontal, Check, MapPin, UserPlus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Card, CardContent } from "@/components/ui/card"
+import { useAuth } from "@/components/auth/auth-provider"
 import { VoteButtons } from "./vote-buttons"
 import type { Post } from "@/lib/types"
 import { users, communities } from "@/lib/mock-data"
-import { cn } from "@/lib/utils"
+import { joinCommunity } from "@/lib/api"
 
 interface PostCardProps {
   post: Post
@@ -29,20 +31,40 @@ function formatTimeAgo(date: Date): string {
 }
 
 export function PostCard({ post, showCommunity = true }: PostCardProps) {
+  const { user } = useAuth()
+  const [joining, setJoining] = useState(false)
+  const [joinState, setJoinState] = useState<"idle" | "joined" | "pending">("idle")
+  const [joinError, setJoinError] = useState("")
   const author = post.author ?? users.find((user) => user.id === post.authorId)
   const community = post.community ?? communities.find((item) => item.id === post.communityId)
+  const isMember = Boolean(
+    user && (
+      user.id === community?.ownerId
+      || community?.members?.some((member) => member.id === user.id)
+      || joinState === "joined"
+    ),
+  )
   const score = post.upvotes - post.downvotes
   const postPath = `/post/${post.slug ?? post.id}`
+
+  async function handleJoin() {
+    if (!community || joining) return
+    setJoining(true)
+    setJoinError("")
+    try {
+      const result = await joinCommunity(community.slug)
+      setJoinState(result.status === "pending" ? "pending" : "joined")
+    } catch (error) {
+      setJoinError(error instanceof Error ? error.message : "Could not join this community.")
+    } finally {
+      setJoining(false)
+    }
+  }
 
   return (
     <Card className="group overflow-hidden transition-shadow hover:shadow-md">
       <CardContent className="p-0">
         <div className="flex">
-          {/* Vote Section - Desktop */}
-          <div className="hidden sm:flex flex-col items-center justify-start bg-muted/30 p-3">
-            <VoteButtons postId={post.slug ?? post.id} initialVotes={score} initialVote={post.myVote} variant="vertical" />
-          </div>
-
           {/* Content */}
           <div className="min-w-0 flex-1 p-3 sm:p-4">
             {/* Header */}
@@ -83,6 +105,32 @@ export function PostCard({ post, showCommunity = true }: PostCardProps) {
               )}
               <span>•</span>
               <span>{formatTimeAgo(post.createdAt)}</span>
+
+               {community && !isMember && (
+                  user ? (
+                    <Button
+                      size="icon-sm"
+                      variant="outline"
+                      className="ml-auto h-5 w-auto gap-1 px-2 text-xs transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
+                      onClick={handleJoin}
+                      disabled={joining || joinState === "pending"}
+                    >
+                      <span>{joining ? "Joining..." : joinState === "pending" ? "Pending" : "Join"}</span>
+                    </Button>
+                  ) : (
+                    <Button
+                      size="icon-sm"
+                      variant="outline"
+                      className="ml-auto h-5 w-auto gap-1 px-2 text-xs transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
+                      asChild
+                    >
+                      <Link href="/signin">
+                        <UserPlus className="h-3.5 w-3.5" />
+                        <span>Join</span>
+                      </Link>
+                    </Button>
+                  )
+                )}
             </div>
 
             {/* Title & Content */}
@@ -109,46 +157,54 @@ export function PostCard({ post, showCommunity = true }: PostCardProps) {
             </Link>
 
             {/* Image Preview */}
-            {(post.imageUrls?.length || post.imageUrl) ? (
-              <Link href={postPath} className={cn("mb-3 grid w-full gap-2", (post.imageUrls?.length ?? 0) > 1 || post.imageUrl ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1")}>
-                {(post.imageUrls?.length ? post.imageUrls : [post.imageUrl]).filter(Boolean).slice(0, 4).map((image, index) => (
-                  <div key={`${post.id}-image-${index}`} className="relative aspect-video overflow-hidden rounded-lg bg-muted">
-                    <Image src={image as string} alt={`${post.title} image ${index + 1}`} fill className="object-cover" />
-                  </div>
-                ))}
-              </Link>
-            ) : null}
+            {/* Image Preview */}
+{(post.imageUrls?.length || post.imageUrl) ? (
+  <Link href={postPath} className="mb-3 flex w-full flex-col gap-2">
+    {(post.imageUrls?.length ? post.imageUrls : [post.imageUrl])
+      .filter(Boolean)
+      .slice(0, 4)
+      .map((image, index) => (
+        <Image
+          key={`${post.id}-image-${index}`}
+          src={image as string}
+          alt={`${post.title} image ${index + 1}`}
+          width={0}
+          height={0}
+          sizes="(min-width: 640px) 640px, 100vw"
+          className="h-auto w-full rounded-lg bg-muted"
+        />
+      ))}
+  </Link>
+) : null}
 
             {/* Footer */}
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-2">
               <div className="flex min-w-0 flex-wrap items-center gap-1">
-                {/* Vote Section - Mobile */}
-                <div className="sm:hidden">
-                  <VoteButtons postId={post.slug ?? post.id} initialVotes={score} initialVote={post.myVote} variant="horizontal" size="sm" />
-                </div>
+                <VoteButtons postId={post.slug ?? post.id} initialVotes={score} initialVote={post.myVote} variant="horizontal" size="sm" />
 
                 <Link href={`${postPath}#comments`}>
-                  <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
+                  <Button variant="ghost" size="sm" className="bg-muted/70 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary">
                     <MessageSquare className="mr-1.5 h-4 w-4" />
                     <span>{post.commentCount}</span>
                   </Button>
                 </Link>
 
-                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
+                <Button variant="ghost" size="sm" className="bg-muted/70 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary">
                   <Share2 className="mr-1.5 h-4 w-4" />
                   <span className="hidden sm:inline">Share</span>
                 </Button>
 
-                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
+                <Button variant="ghost" size="sm" className="bg-muted/70 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary">
                   <Bookmark className="mr-1.5 h-4 w-4" />
                   <span className="hidden sm:inline">Save</span>
                 </Button>
               </div>
 
-              <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground">
+              <Button variant="ghost" size="icon" className="h-8 w-8 bg-muted/70 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary">
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </div>
+            {joinError && <p role="alert" className="mt-2 text-xs text-destructive">{joinError}</p>}
           </div>
         </div>
       </CardContent>

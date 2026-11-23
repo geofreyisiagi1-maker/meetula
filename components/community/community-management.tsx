@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import { useAuth } from "@/components/auth/auth-provider"
 import { Search, ShieldCheck, UserRoundCog, UserRoundPlus, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -11,13 +12,14 @@ import { addModerator, removeModerator } from "@/lib/api"
 interface CommunityManagementProps { community: Community }
 
 export function CommunityManagement({ community }: CommunityManagementProps) {
+  const { user: currentUser } = useAuth()
   const [members, setMembers] = useState(community.members ?? [])
   const [moderators, setModerators] = useState(community.moderators ?? [])
   const [query, setQuery] = useState("")
   const [tab, setTab] = useState<"members" | "moderators">("members")
   const [error, setError] = useState("")
   const [savingId, setSavingId] = useState<string | null>(null)
-  const isOwner = community.owner?.username === "frontend-dev"
+  const isOwner = currentUser?.id === community.ownerId
 
   const visibleMembers = useMemo(
     () => members.filter((user) => user.username.toLowerCase().includes(query.toLowerCase()) || user.displayName.toLowerCase().includes(query.toLowerCase())),
