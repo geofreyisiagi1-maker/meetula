@@ -7,6 +7,7 @@ import {
   getCurrentUser,
   revokeToken,
   saveAuthToken,
+  updateCurrentProfile,
   updateCurrentUsername,
   AuthRequestError,
   type AuthenticatedUser,
@@ -17,6 +18,14 @@ interface AuthContextValue {
   loading: boolean
   setSession: (token: string, user: AuthenticatedUser) => void
   updateUsername: (username: string) => Promise<AuthenticatedUser>
+  updateProfile: (profile: {
+    display_name: string
+    avatar: string
+    bio: string
+    location: string
+    website: string
+    activity_visibility: "public" | "hidden"
+  }) => Promise<AuthenticatedUser>
   signOut: () => Promise<void>
 }
 
@@ -60,6 +69,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return updatedUser
   }, [])
 
+  const updateProfile = useCallback(async (profile: {
+    display_name: string
+    avatar: string
+    bio: string
+    location: string
+    website: string
+    activity_visibility: "public" | "hidden"
+  }) => {
+    const updatedUser = await updateCurrentProfile(profile)
+    setUser(updatedUser)
+    return updatedUser
+  }, [])
+
   const signOut = useCallback(async () => {
     const token = getAuthToken()
     clearAuthToken()
@@ -68,8 +90,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ user, loading, setSession, updateUsername, signOut }),
-    [user, loading, setSession, updateUsername, signOut],
+    () => ({ user, loading, setSession, updateUsername, updateProfile, signOut }),
+    [user, loading, setSession, updateUsername, updateProfile, signOut],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

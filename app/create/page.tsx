@@ -73,7 +73,7 @@ function CreatePostForm() {
         communitySlug,
         type: postType,
         title: title.trim(),
-        content: content.trim(),
+        content,
         images,
       })
       router.push(`/post/${post.slug}`)
@@ -96,7 +96,7 @@ function CreatePostForm() {
             <div className="space-y-2">
               <Label>Community</Label>
               <CommunityCombobox value={communitySlug} onChange={setCommunitySlug} />
-              {selectedCommunity && <p className="text-xs text-muted-foreground">{selectedCommunity.description}</p>}
+              {selectedCommunity && <p className="break-words whitespace-pre-wrap text-xs text-muted-foreground">{selectedCommunity.description}</p>}
               <p className="text-xs text-muted-foreground">Can&apos;t find one? <Link href="/communities" className="font-medium text-primary hover:underline">Create a community</Link></p>
             </div>
             <div className="space-y-2">
@@ -107,7 +107,7 @@ function CreatePostForm() {
               </div>
             </div>
             <div className="space-y-2"><Label htmlFor="title">{postType === "question" ? "Your Question" : "Title"}</Label><Input id="title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder={postType === "question" ? "What would you like to know?" : "Give your post a title"} maxLength={200} /><p className="text-right text-xs text-muted-foreground">{title.length}/200</p></div>
-            <div className="space-y-2"><Label htmlFor="content">{postType === "question" ? "Details (optional)" : "Content"}</Label><Textarea id="content" value={content} onChange={(event) => setContent(event.target.value)} placeholder={postType === "question" ? "Add more details..." : "What's on your mind?"} className="min-h-[150px] resize-none" /></div>
+            <div className="space-y-2"><Label htmlFor="content">{postType === "question" ? "Details (optional)" : "Content"}</Label><Textarea id="content" value={content} onChange={(event) => setContent(event.target.value)} placeholder={postType === "question" ? "Add more details..." : "What's on your mind?"} className="min-h-[150px] resize-y" /></div>
             <div className="space-y-2">
               <div className="flex items-center justify-between"><Label>Images (optional)</Label><span className="text-xs text-muted-foreground">{imagePreviews.length}/8 added</span></div>
               {imagePreviews.length > 0 && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{imagePreviews.map((preview, index) => <div key={`${preview}-${index}`} className="relative aspect-square overflow-hidden rounded-lg border border-border"><img src={preview} alt={`Upload preview ${index + 1}`} className="h-full w-full object-cover" /><Button type="button" variant="destructive" size="icon" aria-label={`Remove image ${index + 1}`} className="absolute right-1 top-1 h-6 w-6 rounded-full" onClick={() => removeImage(index)}><X className="h-3 w-3" /></Button></div>)}</div>}

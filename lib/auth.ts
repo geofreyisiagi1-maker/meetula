@@ -11,6 +11,12 @@ export interface AuthenticatedUser {
   email: string
   first_name: string
   last_name: string
+  display_name: string
+  avatar: string
+  bio: string
+  location: string
+  website: string
+  activity_visibility: "public" | "hidden"
 }
 
 interface AuthResponse {
@@ -103,6 +109,23 @@ export async function updateCurrentUsername(username: string) {
     method: "PATCH",
     headers: { Authorization: `Token ${token}` },
     body: JSON.stringify({ username }),
+  })
+}
+
+export async function updateCurrentProfile(profile: {
+  display_name: string
+  avatar: string
+  bio: string
+  location: string
+  website: string
+  activity_visibility: "public" | "hidden"
+}) {
+  const token = getAuthToken()
+  if (!token) throw new AuthRequestError("Sign in to update your profile.")
+  return authRequest<AuthenticatedUser>("/auth/me/", {
+    method: "PATCH",
+    headers: { Authorization: `Token ${token}` },
+    body: JSON.stringify(profile),
   })
 }
 

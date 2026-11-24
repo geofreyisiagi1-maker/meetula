@@ -12,6 +12,7 @@ type JoinRequest = { id: string | number; user_id: string | number; username: st
 
 export function CommunityJoinAccess({ community }: { community: Community }) {
   const { user } = useAuth()
+  const requiresApproval = community.joinPolicy === "approval" || community.visibility === "private"
   const canReview = Boolean(
     user && (
       String(user.id) === community.ownerId
@@ -22,15 +23,15 @@ export function CommunityJoinAccess({ community }: { community: Community }) {
   const [error, setError] = useState("")
 
   useEffect(() => {
-    if (!canReview || community.visibility !== "private") return
+    if (!canReview || !requiresApproval) return
     let active = true
     getJoinRequests(community.slug)
       .then((requests) => { if (active) setPending(requests) })
       .catch((loadError: unknown) => { if (active) setError(loadError instanceof Error ? loadError.message : "Could not load join requests.") })
     return () => { active = false }
-  }, [canReview, community.slug, community.visibility])
+  }, [canReview, community.slug, requiresApproval])
 
-  if (community.visibility !== "private" || !canReview) return null
+  if (!requiresApproval || !canReview) return null
 
   async function decide(userId: string | number, decision: "approve" | "reject") {
     setError("")
@@ -45,7 +46,7 @@ export function CommunityJoinAccess({ community }: { community: Community }) {
   return (
     <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3"><div className="rounded-xl bg-primary/10 p-2.5 text-primary"><Lock className="h-5 w-5" /></div><div><h2 className="font-semibold">Private community requests</h2><p className="text-sm text-muted-foreground">Approve or decline membership requests for {community.name}.</p></div></div>
+        <div className="flex items-start gap-3"><div className="rounded-xl bg-primary/10 p-2.5 text-primary"><Lock className="h-5 w-5" /></div><div><h2 className="font-semibold">Membership requests</h2><p className="text-sm text-muted-foreground">Approve or decline requests to join {community.name}.</p></div></div>
         <Badge variant="secondary">{pending.length} pending</Badge>
       </div>
       {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}

@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { Search, ShieldCheck, UserRoundCog, UserRoundPlus, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -21,9 +21,30 @@ export function CommunityManagement({ community }: CommunityManagementProps) {
   const [savingId, setSavingId] = useState<string | null>(null)
   const isOwner = currentUser?.id === community.ownerId
 
+  useEffect(() => {
+    setMembers(community.members ?? [])
+    setModerators(community.moderators ?? [])
+  }, [community.members, community.moderators])
+
   const visibleMembers = useMemo(
-    () => members.filter((user) => user.username.toLowerCase().includes(query.toLowerCase()) || user.displayName.toLowerCase().includes(query.toLowerCase())),
+    () => {
+      const normalizedQuery = query.trim().toLowerCase()
+      return members.filter((user) =>
+        user.username.toLowerCase().includes(normalizedQuery) ||
+        user.displayName.toLowerCase().includes(normalizedQuery),
+      )
+    },
     [members, query],
+  )
+  const visibleModerators = useMemo(
+    () => {
+      const normalizedQuery = query.trim().toLowerCase()
+      return moderators.filter((user) =>
+        user.username.toLowerCase().includes(normalizedQuery) ||
+        user.displayName.toLowerCase().includes(normalizedQuery),
+      )
+    },
+    [moderators, query],
   )
 
   if (!isOwner) return null
@@ -65,8 +86,18 @@ export function CommunityManagement({ community }: CommunityManagementProps) {
         <button type="button" onClick={() => setTab("members")} className={`border-b-2 px-3 pb-2 text-sm font-medium ${tab === "members" ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>All members ({members.length})</button>
         <button type="button" onClick={() => setTab("moderators")} className={`border-b-2 px-3 pb-2 text-sm font-medium ${tab === "moderators" ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>Moderators ({moderators.length})</button>
       </div>
+      <div className="relative mt-4">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={tab === "members" ? "Search community members" : "Search moderators"}
+          aria-label={tab === "members" ? "Search community members" : "Search moderators"}
+          className="pl-9"
+        />
+      </div>
       {tab === "members" ? <>
-        <div className="relative mt-4"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search community members" className="pl-9" /></div>
         <div className="mt-3 divide-y divide-border rounded-xl border border-border/70">
           {visibleMembers.map((user) => {
             const isModerator = moderators.some((moderator) => moderator.id === user.id)
@@ -74,7 +105,7 @@ export function CommunityManagement({ community }: CommunityManagementProps) {
           })}
           {visibleMembers.length === 0 && <p className="p-3 text-sm text-muted-foreground">No members found.</p>}
         </div>
-      </> : <div className="mt-4 grid gap-3 sm:grid-cols-2">{moderators.map((user) => <div key={user.id} className="flex items-center justify-between rounded-xl border border-border/70 p-3"><div className="flex items-center gap-3"><div className="grid h-9 w-9 place-items-center rounded-full bg-secondary/15 font-semibold text-secondary">{user.displayName.charAt(0)}</div><div><p className="text-sm font-medium">{user.displayName}</p><p className="text-xs text-muted-foreground">@{user.username}</p></div></div><Button variant="ghost" size="sm" className="text-destructive" disabled={savingId === user.id} onClick={() => unassignModerator(user)}><X className="mr-1 h-4 w-4" />Remove</Button></div>)}{moderators.length === 0 && <p className="text-sm text-muted-foreground">No moderators assigned yet.</p>}</div>}
+      </> : <div className="mt-3 grid gap-3 sm:grid-cols-2">{visibleModerators.map((user) => <div key={user.id} className="flex items-center justify-between rounded-xl border border-border/70 p-3"><div className="flex items-center gap-3"><div className="grid h-9 w-9 place-items-center rounded-full bg-secondary/15 font-semibold text-secondary">{user.displayName.charAt(0)}</div><div><p className="text-sm font-medium">{user.displayName}</p><p className="text-xs text-muted-foreground">@{user.username}</p></div></div><Button variant="ghost" size="sm" className="text-destructive" disabled={savingId === user.id} onClick={() => unassignModerator(user)}><X className="mr-1 h-4 w-4" />Remove</Button></div>)}{visibleModerators.length === 0 && <p className="text-sm text-muted-foreground">{moderators.length === 0 ? "No moderators assigned yet." : "No moderators found."}</p>}</div>}
       <p className="mt-4 text-xs text-muted-foreground">Member blocking and admin roles are not supported by the backend.</p>
     </section>
   )

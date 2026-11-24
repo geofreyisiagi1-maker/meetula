@@ -8,6 +8,12 @@ type ApiUser = {
   username: string
   first_name?: string
   last_name?: string
+  display_name?: string
+  avatar?: string
+  bio?: string
+  location?: string
+  website?: string
+  activity_visibility?: "public" | "hidden"
 }
 
 type ApiCommunity = {
@@ -20,6 +26,7 @@ type ApiCommunity = {
   rules: string[]
   category: string
   visibility: "public" | "private"
+  join_policy: "open" | "approval"
   profile_image?: string | null
   cover_image?: string | null
   member_count: number
@@ -77,7 +84,12 @@ type ApiComment = {
   post_slug?: string
 }
 type ApiProfile = {
-  user: ApiUser & { date_joined: string }
+  user: ApiUser & {
+    date_joined: string
+    followers_count: number
+    following_count: number
+    is_following: boolean
+  }
   posts: ApiPost[]
   comments: ApiComment[]
   communities: ApiCommunity[]
@@ -107,40 +119,48 @@ const replyApiId = (id: string) => id.startsWith("reply:") ? id.slice("reply:".l
 
 const categoryMap: Record<string, Category> = {
   TECH: "Technology",
-  HEALTH: "Lifestyle",
+  SPORTS: "Sports",
+  NEWS: "News",
+  CULTURE: "Culture",
+  BUSINESS: "Business",
+  ENTERTAINMENT: "Entertainment",
+  LIFESTYLE: "Lifestyle",
+  SOCIAL: "Social",
+  PROFESSIONAL: "Professional",
+  HOBBY: "Hobbies & Interests",
+  HEALTH: "Health & Wellness",
   EDUCATION: "Education",
-  SOCIAL: "Culture",
-  HOBBY: "Lifestyle",
-  PROFESSIONAL: "Business",
   OTHER: "Other",
 }
 
 const categoryCodes: Record<Category, string> = {
   Technology: "TECH",
-  Sports: "OTHER",
-  News: "OTHER",
-  Culture: "SOCIAL",
-  Business: "PROFESSIONAL",
-  Entertainment: "SOCIAL",
-  Lifestyle: "HOBBY",
+  Sports: "SPORTS",
+  News: "NEWS",
+  Culture: "CULTURE",
+  Business: "BUSINESS",
+  Entertainment: "ENTERTAINMENT",
+  Lifestyle: "LIFESTYLE",
+  Social: "SOCIAL",
+  Professional: "PROFESSIONAL",
+  "Hobbies & Interests": "HOBBY",
   Education: "EDUCATION",
   "Health & Wellness": "HEALTH",
-  Social: "SOCIAL",
-  "Hobbies & Interests": "HOBBY",
-  Professional: "PROFESSIONAL",
   Other: "OTHER",
 }
 
 function mapUser(user: ApiUser): User {
-  const displayName = [user.first_name, user.last_name].filter(Boolean).join(" ") || user.username
   return {
     id: String(user.id),
     username: user.username,
-    displayName,
-    avatar: "/meetula-default-avatar.png",
-    bio: "",
+    displayName: user.display_name || user.username,
+    avatar: user.avatar || "/meetula-default-avatar.png",
+    bio: user.bio ?? "",
     karma: 0,
     joinedAt: new Date(0),
+    location: user.location ?? "",
+    website: user.website ?? "",
+    activityVisibility: user.activity_visibility ?? "public",
   }
 }
 
@@ -184,6 +204,7 @@ export function mapCommunity(data: ApiCommunity): Community {
     banner: data.cover_image ?? undefined,
     profileImage: data.profile_image ?? undefined,
     visibility: data.visibility,
+    joinPolicy: data.join_policy,
     ownerId: String(data.owner.id),
     moderatorIds: moderators.map((moderator) => String(moderator.id)),
     members: data.members.map(mapUser),
@@ -348,11 +369,27 @@ export async function getProfile(username: string): Promise<ProfileData> {
     user: {
       ...mapUser(data.user),
       joinedAt: new Date(data.user.date_joined),
+      followersCount: data.user.followers_count,
+      followingCount: data.user.following_count,
+      isFollowing: data.user.is_following,
     },
     posts: data.posts.map((post) => mapPost(post, communitiesById.get(String(post.community)))),
     comments: mapComments(data.comments),
     communities,
+    followersCount: data.user.followers_count,
+    followingCount: data.user.following_count,
+    isFollowing: data.user.is_following,
   }
+}
+
+export async function setUserFollow(username: string, following: boolean): Promise<{
+  following: boolean
+  followers_count: number
+  following_count: number
+}> {
+  return request(`/profiles/${encodeURIComponent(username)}/follow/`, {
+    method: following ? "POST" : "DELETE",
+  })
 }
 
 export async function createCommunity(input: {
@@ -363,6 +400,7 @@ export async function createCommunity(input: {
   rules: string[]
   category: Category
   visibility: "public" | "private"
+  joinPolicy: "open" | "approval"
   profileImage?: File
   coverImage?: File
 }): Promise<Community> {
@@ -373,6 +411,7 @@ export async function createCommunity(input: {
   body.set("country", input.country)
   body.set("category", categoryCodes[input.category])
   body.set("visibility", input.visibility)
+  body.set("join_policy", input.joinPolicy)
   input.rules.forEach((rule, index) => body.set(`rules[${index}]`, rule))
   if (input.profileImage) body.set("profile_image", input.profileImage)
   if (input.coverImage) body.set("cover_image", input.coverImage)
@@ -403,6 +442,7 @@ export async function updateCommunity(slug: string, input: {
   country: string
   rules: string[]
   visibility: "public" | "private"
+  joinPolicy: "open" | "approval"
   profileImage?: File
   coverImage?: File
 }): Promise<Community> {
@@ -411,7 +451,12 @@ export async function updateCommunity(slug: string, input: {
   body.set("description", input.description)
   body.set("country", input.country)
   body.set("visibility", input.visibility)
-  input.rules.forEach((rule, index) => body.set(`rules[${index}]`, rule))
+  body.set("join_policy", input.joinPolicy)
+  if (input.rules.length === 0) {
+    body.set("rules", JSON.stringify([]))
+  } else {
+    input.rules.forEach((rule, index) => body.set(`rules[${index}]`, rule))
+  }
   if (input.profileImage) body.set("profile_image", input.profileImage)
   if (input.coverImage) body.set("cover_image", input.coverImage)
 

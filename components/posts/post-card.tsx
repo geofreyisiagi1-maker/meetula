@@ -150,7 +150,7 @@ export function PostCard({ post, showCommunity = true }: PostCardProps) {
                 )}
               </h2>
               {post.content && (
-                <p className="mb-3 line-clamp-2 text-sm text-muted-foreground">
+                <p className="mb-3 line-clamp-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">
                   {post.content}
                 </p>
               )}

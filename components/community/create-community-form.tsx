@@ -11,17 +11,44 @@ import { Textarea } from "@/components/ui/textarea"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { createCommunity } from "@/lib/api"
 import { CountryCombobox } from "@/components/community/country-combobox"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import type { Category } from "@/lib/types"
+
+const categories: Category[] = [
+  "Technology",
+  "Sports",
+  "News",
+  "Culture",
+  "Business",
+  "Entertainment",
+  "Lifestyle",
+  "Education",
+  "Health & Wellness",
+  "Social",
+  "Hobbies & Interests",
+  "Professional",
+  "Other",
+]
 
 export function CreateCommunityForm() {
   const router = useRouter()
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
   const [country, setCountry] = useState("")
+  const [category, setCategory] = useState<Category | "">("")
+  const [categoryError, setCategoryError] = useState("")
   const [profileImage, setProfileImage] = useState<File>()
   const [coverImage, setCoverImage] = useState<File>()
   const [rules, setRules] = useState("")
   const [slug, setSlug] = useState("")
   const [visibility, setVisibility] = useState<"public" | "private">("public")
+  const [joinPolicy, setJoinPolicy] = useState<"open" | "approval">("open")
   const [accepted, setAccepted] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState("")
@@ -33,18 +60,24 @@ export function CreateCommunityForm() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!category) {
+      setCategoryError("Choose a category for your community.")
+      return
+    }
     if (!name.trim() || !slug.trim() || !description.trim() || !accepted) return
     setIsSubmitting(true)
     setError("")
+    setCategoryError("")
     try {
       const community = await createCommunity({
         name: name.trim(),
         slug: slug.trim(),
-        description: description.trim(),
+        description,
         country: country.trim(),
         rules: rules.split("\n").map((rule) => rule.trim()).filter(Boolean),
-        category: "Other",
+        category,
         visibility,
+        joinPolicy,
         profileImage,
         coverImage,
       })
@@ -80,6 +113,32 @@ export function CreateCommunityForm() {
               </div>
               <div className="flex flex-col gap-2"><Label htmlFor="community-description">Description</Label><Textarea id="community-description" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What brings your community together?" className="min-h-28 resize-y" required /><p className="text-xs text-muted-foreground">A short, clear description helps people know they&apos;ve found their place.</p></div>
               <div className="flex flex-col gap-2"><Label htmlFor="community-country">Country <span className="font-normal text-muted-foreground">(optional)</span></Label><CountryCombobox id="community-country" value={country} onChange={setCountry} placeholder="Choose a country" allLabel="Pan-African (no country)" /><p className="text-xs text-muted-foreground">Leave blank for a community serving people across Africa.</p></div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="community-category">Category <span className="text-destructive">*</span></Label>
+                <Select
+                  value={category}
+                  onValueChange={(value) => {
+                    const selectedCategory = categories.find((option) => option === value)
+                    if (selectedCategory) setCategory(selectedCategory)
+                    setCategoryError("")
+                  }}
+                >
+                  <SelectTrigger
+                    id="community-category"
+                    aria-required="true"
+                    aria-invalid={Boolean(categoryError)}
+                    className="w-full"
+                  >
+                    <SelectValue placeholder="Choose a category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categories.map((option) => (
+                      <SelectItem key={option} value={option}>{option}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {categoryError && <p role="alert" className="text-sm text-destructive">{categoryError}</p>}
+              </div>
             </section>
             <section className="flex flex-col gap-5 border-t pt-6" aria-labelledby="look-heading">
               <div><h2 id="look-heading" className="text-lg font-semibold">Give it a look</h2><p className="mt-1 text-sm text-muted-foreground">You can update these images any time.</p></div>
@@ -89,10 +148,34 @@ export function CreateCommunityForm() {
               </div>
             </section>
             <section className="flex flex-col gap-4 border-t pt-6" aria-labelledby="visibility-heading">
-              <div><h2 id="visibility-heading" className="text-lg font-semibold">Who can join?</h2><p className="mt-1 text-sm text-muted-foreground">Choose how people become members.</p></div>
-              <RadioGroup value={visibility} onValueChange={(value) => setVisibility(value as "public" | "private")} className="grid gap-3 sm:grid-cols-2">
-                <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors hover:bg-muted/40"><RadioGroupItem value="public" className="mt-0.5" /><span><span className="font-medium">Public</span><span className="mt-1 block text-sm text-muted-foreground">Anyone can join and view posts.</span></span></label>
-                <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors hover:bg-muted/40"><RadioGroupItem value="private" className="mt-0.5" /><span><span className="font-medium">Private</span><span className="mt-1 block text-sm text-muted-foreground">Members need admin approval.</span></span></label>
+              <div><h2 id="visibility-heading" className="text-lg font-semibold">Who can see it?</h2><p className="mt-1 text-sm text-muted-foreground">Control whether people can discover and view this community.</p></div>
+              <RadioGroup
+                value={visibility}
+                onValueChange={(value) => {
+                  if (value !== "public" && value !== "private") return
+                  setVisibility(value)
+                  if (value === "private") setJoinPolicy("approval")
+                }}
+                className="grid gap-3 sm:grid-cols-2"
+              >
+                <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors hover:bg-muted/40"><RadioGroupItem value="public" className="mt-0.5" /><span><span className="font-medium">Public</span><span className="mt-1 block text-sm text-muted-foreground">Anyone can find and view the community.</span></span></label>
+                <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors hover:bg-muted/40"><RadioGroupItem value="private" className="mt-0.5" /><span><span className="font-medium">Private</span><span className="mt-1 block text-sm text-muted-foreground">Only members can view the community. Joining requires approval.</span></span></label>
+              </RadioGroup>
+            </section>
+            <section className="flex flex-col gap-4 border-t pt-6" aria-labelledby="join-policy-heading">
+              <div><h2 id="join-policy-heading" className="text-lg font-semibold">Who can join?</h2><p className="mt-1 text-sm text-muted-foreground">Choose whether membership is open or reviewed by moderators.</p></div>
+              <RadioGroup
+                value={joinPolicy}
+                onValueChange={(value) => {
+                  if (value === "open" || value === "approval") setJoinPolicy(value)
+                }}
+                className="grid gap-3 sm:grid-cols-2"
+              >
+                <label className={`flex items-start gap-3 rounded-xl border p-4 transition-colors ${visibility === "private" ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-muted/40"}`}>
+                  <RadioGroupItem value="open" className="mt-0.5" disabled={visibility === "private"} />
+                  <span><span className="font-medium">Open to all</span><span className="mt-1 block text-sm text-muted-foreground">Anyone can join immediately.</span></span>
+                </label>
+                <label className="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors hover:bg-muted/40"><RadioGroupItem value="approval" className="mt-0.5" /><span><span className="font-medium">Requires approval</span><span className="mt-1 block text-sm text-muted-foreground">People request to join and moderators decide.</span></span></label>
               </RadioGroup>
             </section>
             <section className="flex flex-col gap-4 border-t pt-6" aria-labelledby="rules-heading">

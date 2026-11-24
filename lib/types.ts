@@ -27,6 +27,7 @@ export interface Community {
   coverImage?: string
   profileImage?: string
   visibility?: "public" | "private"
+  joinPolicy?: "open" | "approval"
   postsToday?: number
   ownerId?: string
   adminIds?: string[]
@@ -50,6 +51,9 @@ export interface User {
   location?: string
   website?: string
   activityVisibility?: "public" | "hidden"
+  followersCount?: number
+  followingCount?: number
+  isFollowing?: boolean
 }
 
 export interface ProfileData {
@@ -57,6 +61,9 @@ export interface ProfileData {
   posts: Post[]
   comments: Comment[]
   communities: Community[]
+  followersCount: number
+  followingCount: number
+  isFollowing: boolean
 }
 
 export interface Notification {

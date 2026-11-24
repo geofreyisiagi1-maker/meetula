@@ -27,7 +27,7 @@ export function Header() {
   const [signOutError, setSignOutError] = useState("")
   const [unreadCount, setUnreadCount] = useState<number | null>(null)
   const [notificationError, setNotificationError] = useState("")
-  const displayName = user ? [user.first_name, user.last_name].filter(Boolean).join(" ") || user.username : ""
+  const displayName = user?.username ?? ""
   const avatar = user ? "/meetula-default-avatar.png" : ""
 
   useEffect(() => {

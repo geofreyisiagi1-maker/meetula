@@ -3,18 +3,17 @@
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { useParams } from "next/navigation"
-import { ArrowLeft, Calendar, MapPin, Link as LinkIcon, Award, MessageSquare } from "lucide-react"
+import { ArrowLeft, Calendar, MapPin, Link as LinkIcon, Award, MessageSquare, UserPlus, UserCheck } from "lucide-react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { Header } from "@/components/layout/header"
 import { Sidebar } from "@/components/layout/sidebar"
 import { MobileNav } from "@/components/layout/mobile-nav"
-import { ProfileEditor } from "@/components/profile/profile-editor"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ProfileActivityTabs } from "@/components/profile/profile-activity-tabs"
 import { ProfilePrivacyProvider } from "@/components/profile/profile-privacy-context"
-import { getProfile } from "@/lib/api"
+import { getProfile, setUserFollow } from "@/lib/api"
 import type { ProfileData } from "@/lib/types"
 
 export default function ProfilePage() {
@@ -22,6 +21,8 @@ export default function ProfilePage() {
   const { user } = useAuth()
   const [profile, setProfile] = useState<ProfileData | null>(null)
   const [error, setError] = useState("")
+  const [followPending, setFollowPending] = useState(false)
+  const [followError, setFollowError] = useState("")
 
   useEffect(() => {
     let active = true
@@ -55,6 +56,31 @@ export default function ProfilePage() {
   const isOwnProfile = String(user?.id) === profileUser.id
   const formatJoinDate = (date: Date) => date.toLocaleDateString("en-UG", { month: "long", year: "numeric" })
 
+  async function toggleFollow() {
+    if (!user || !profile || followPending) return
+    setFollowPending(true)
+    setFollowError("")
+    try {
+      const result = await setUserFollow(profileUser.username, !profile.isFollowing)
+      setProfile((current) => current ? {
+        ...current,
+        isFollowing: result.following,
+        followersCount: result.followers_count,
+        followingCount: result.following_count,
+        user: {
+          ...current.user,
+          isFollowing: result.following,
+          followersCount: result.followers_count,
+          followingCount: result.following_count,
+        },
+      } : current)
+    } catch (followFailure) {
+      setFollowError(followFailure instanceof Error ? followFailure.message : "Could not update your follow.")
+    } finally {
+      setFollowPending(false)
+    }
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <Header />
@@ -71,7 +97,7 @@ export default function ProfilePage() {
               Back to Home
             </Link>
 
-            <ProfilePrivacyProvider isOwner={isOwnProfile} initialVisibility={profileUser.activityVisibility ?? "public"}>
+            <ProfilePrivacyProvider key={profileUser.id} isOwner={isOwnProfile} initialVisibility={profileUser.activityVisibility ?? "public"}>
               <div className="flex min-w-0 gap-4">
               {/* Main Content */}
               <div className="min-w-0 flex-1 space-y-4">
@@ -97,10 +123,17 @@ export default function ProfilePage() {
                           <h1 className="break-words text-xl font-bold text-foreground sm:text-2xl">{profileUser.displayName}</h1>
                           <p className="text-muted-foreground">@{profileUser.username}</p>
                         </div>
+                        {!isOwnProfile && user && (
+                          <Button type="button" variant={profile.isFollowing ? "outline" : "default"} onClick={toggleFollow} disabled={followPending}>
+                            {profile.isFollowing ? <UserCheck className="mr-2 h-4 w-4" /> : <UserPlus className="mr-2 h-4 w-4" />}
+                            {followPending ? "Saving..." : profile.isFollowing ? "Following" : "Follow"}
+                          </Button>
+                        )}
                       </div>
+                      {followError && <p role="alert" className="mt-2 text-sm text-destructive">{followError}</p>}
 
                       {profileUser.bio && (
-                        <p className="mt-3 text-foreground">{profileUser.bio}</p>
+                        <p className="mt-3 break-words whitespace-pre-wrap text-foreground">{profileUser.bio}</p>
                       )}
 
                       <div className="mt-4 flex flex-wrap gap-4 text-sm text-muted-foreground">
@@ -139,6 +172,14 @@ export default function ProfilePage() {
                           <span className="font-bold">{userPosts.length}</span>
                           <span className="text-muted-foreground">posts</span>
                         </div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold">{profile.followersCount}</span>
+                          <span className="text-muted-foreground">followers</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold">{profile.followingCount}</span>
+                          <span className="text-muted-foreground">following</span>
+                        </div>
                       </div>
                       {isOwnProfile && (
                         <div className="mt-4 border-t border-border pt-4">
@@ -146,7 +187,6 @@ export default function ProfilePage() {
                             <p className="text-sm text-muted-foreground">Manage your profile and activity visibility.</p>
                             <Button asChild variant="outline" size="sm"><Link href="/settings">Settings</Link></Button>
                           </div>
-                          <div className="mt-3"><ProfileEditor user={profileUser} /></div>
                         </div>
                       )}
                     </div>

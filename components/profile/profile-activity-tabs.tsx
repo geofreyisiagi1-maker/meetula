@@ -58,7 +58,7 @@ export function ProfileActivityTabs({ posts, comments }: { posts: Post[]; commen
                     <span>{comment.createdAt.toLocaleDateString("en-UG", { month: "short", day: "numeric", year: "numeric" })}</span>
                     {comment.isAcceptedAnswer && <Badge variant="secondary">Accepted answer</Badge>}
                   </div>
-                  <p className="text-sm leading-relaxed text-foreground">{comment.content}</p>
+                  <p className="break-words whitespace-pre-wrap text-sm leading-relaxed text-foreground">{comment.content}</p>
                   {comment.postTitle && <Link href={`/post/${comment.postSlug ?? comment.postId}#comments`} className="text-sm font-medium text-primary hover:underline">In response to: {comment.postTitle}</Link>}
                 </CardContent>
               </Card>

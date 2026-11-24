@@ -115,7 +115,7 @@ export function CommunityHeader({ community, showJoinAction = true }: CommunityH
           </div>
           {joinError && <p role="alert" className="mt-2 text-sm text-destructive">{joinError}</p>}
 
-          <p className="mt-3 text-sm text-muted-foreground">{community.description}</p>
+          <p className="mt-3 break-words whitespace-pre-wrap text-sm text-muted-foreground">{community.description}</p>
 
           <div className="mt-4 flex flex-wrap gap-4 text-sm">
             <div className="flex items-center gap-1.5">

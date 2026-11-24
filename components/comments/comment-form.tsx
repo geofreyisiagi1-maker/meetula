@@ -25,7 +25,7 @@ export function CommentForm({ postId: _postId, parentId: _parentId, placeholder 
 
   const handleSubmit = () => {
     if (!content.trim() && !imageUrl) return
-    onSubmit?.(content.trim(), { imageUrl: imageUrl || undefined, linkUrl: linkUrl || undefined })
+    onSubmit?.(content, { imageUrl: imageUrl || undefined, linkUrl: linkUrl || undefined })
     setContent("")
     setImageUrl("")
     setLinkUrl("")
@@ -36,7 +36,7 @@ export function CommentForm({ postId: _postId, parentId: _parentId, placeholder 
     <div className="flex gap-3">
       <Avatar className="h-8 w-8 shrink-0"><AvatarImage src={currentUser.avatar} alt="" /><AvatarFallback>{currentUser.displayName.charAt(0)}</AvatarFallback></Avatar>
       <div className="min-w-0 flex-1 space-y-2">
-        <Textarea value={content} onChange={(event) => setContent(event.target.value)} placeholder={placeholder} className="min-h-[80px] resize-none bg-muted/50" />
+        <Textarea value={content} onChange={(event) => setContent(event.target.value)} placeholder={placeholder} className="min-h-[80px] resize-y bg-muted/50" />
         {imageUrl && <div className="flex items-center gap-2 rounded-md bg-muted p-2 text-sm"><ImageIcon className="h-4 w-4" /><span className="truncate">Image attached</span><Button type="button" size="icon" variant="ghost" className="ml-auto h-7 w-7" onClick={() => setImageUrl("")} aria-label="Remove image"><X className="h-4 w-4" /></Button></div>}
         {showLink && <input value={linkUrl} onChange={(event) => setLinkUrl(event.target.value)} placeholder="https://example.com" className="h-9 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />}
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) setImageUrl(URL.createObjectURL(file)) }} />
