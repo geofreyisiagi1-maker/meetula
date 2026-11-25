@@ -10,7 +10,6 @@ import { Textarea } from "@/components/ui/textarea"
 
 export function ProfileEditor() {
   const { user, loading, updateProfile } = useAuth()
-  const [displayName, setDisplayName] = useState("")
   const [avatar, setAvatar] = useState("")
   const [bio, setBio] = useState("")
   const [location, setLocation] = useState("")
@@ -22,7 +21,6 @@ export function ProfileEditor() {
 
   useEffect(() => {
     if (!user) return
-    setDisplayName(user.display_name)
     setAvatar(user.avatar === "/meetula-default-avatar.png" ? "" : user.avatar)
     setBio(user.bio)
     setLocation(user.location)
@@ -37,7 +35,6 @@ export function ProfileEditor() {
     setSaved(false)
     try {
       await updateProfile({
-        display_name: displayName,
         avatar,
         bio,
         location,
@@ -60,7 +57,8 @@ export function ProfileEditor() {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="profile-display-name">Display name</Label>
-          <Input id="profile-display-name" value={displayName} maxLength={80} onChange={(event) => setDisplayName(event.target.value)} />
+          <Input id="profile-display-name" value={user.username} readOnly />
+          <p className="text-xs text-muted-foreground">Your generated username is shown on your profile. Change it in Account settings.</p>
         </div>
         <div className="space-y-2">
           <Label htmlFor="profile-avatar">Profile image URL</Label>

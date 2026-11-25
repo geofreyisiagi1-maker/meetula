@@ -1,11 +1,11 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import { MessageSquare } from "lucide-react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { CommentItem } from "./comment-item"
 import { CommentForm } from "./comment-form"
-import { Button } from "@/components/ui/button"
-import { Check, MessageSquare } from "lucide-react"
+import { cn } from "@/lib/utils"
 import type { Comment } from "@/lib/types"
 import { createComment, createReply, deleteComment, deleteReply, setAcceptedAnswer } from "@/lib/api"
 
@@ -20,19 +20,37 @@ interface CommentListProps {
   isQuestion?: boolean
 }
 
-export function CommentList({ comments, postId, postSlug, postAuthorId, communitySlug, communityOwnerId, communityModeratorIds = [], isQuestion = false }: CommentListProps) {
+type SortBy = "best" | "new" | "old"
+
+const SORT_OPTIONS: { value: SortBy; label: string }[] = [
+  { value: "best", label: "Best" },
+  { value: "new", label: "Newest" },
+  { value: "old", label: "Oldest" },
+]
+
+export function CommentList({
+  comments,
+  postId,
+  postSlug,
+  postAuthorId,
+  communitySlug,
+  communityOwnerId,
+  communityModeratorIds = [],
+  isQuestion = false,
+}: CommentListProps) {
   const { user } = useAuth()
   const canAcceptAnswer = isQuestion && String(user?.id) === postAuthorId
   const canModerateContent = Boolean(
-    user && (String(user?.id) === communityOwnerId || communityModeratorIds.includes(String(user.id))),
+    user && (String(user.id) === communityOwnerId || communityModeratorIds.includes(String(user.id))),
   )
-  const [sortBy, setSortBy] = useState<"best" | "new" | "old">("best")
+  const [sortBy, setSortBy] = useState<SortBy>("best")
   const [localComments, setLocalComments] = useState(comments)
   const [error, setError] = useState("")
   const [acceptedAnswerId, setAcceptedAnswerId] = useState(
     comments.find((comment) => comment.isAcceptedAnswer)?.id,
   )
   const [savingAnswer, setSavingAnswer] = useState(false)
+
   const repliesByParent = useMemo(() => {
     const grouped = new Map<string, Comment[]>()
     for (const comment of localComments) {
@@ -43,6 +61,16 @@ export function CommentList({ comments, postId, postSlug, postAuthorId, communit
     }
     return grouped
   }, [localComments])
+
+  const sortedComments = useMemo(() => {
+    return localComments
+      .filter((comment) => !comment.parentId)
+      .sort((a, b) => {
+        if (sortBy === "new") return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        if (sortBy === "old") return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+        return b.upvotes - b.downvotes - (a.upvotes - a.downvotes)
+      })
+  }, [localComments, sortBy])
 
   async function addComment(content: string, parentId?: string, media?: { linkUrl?: string }) {
     const body = media?.linkUrl ? `${content}\n${media.linkUrl}` : content
@@ -99,21 +127,84 @@ export function CommentList({ comments, postId, postSlug, postAuthorId, communit
     }
   }
 
-  const sortedComments = [...localComments].filter((comment) => !comment.parentId).sort((a, b) => {
-    if (sortBy === "new") return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    if (sortBy === "old") return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-    return (b.upvotes - b.downvotes) - (a.upvotes - a.downvotes)
-  })
+  return (
+    <div className="min-w-0 space-y-5" id="comments">
+      <CommentForm
+        postId={postId}
+        placeholder={isQuestion ? "Write an answer…" : "Add to the discussion…"}
+        onSubmit={(content, media) => addComment(content, undefined, media)}
+      />
 
-  return <div className="min-w-0 space-y-4" id="comments">
-    <CommentForm postId={postId} onSubmit={(content, media) => addComment(content, undefined, media)} />
-    {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-border pt-4"><div className="flex items-center gap-2"><MessageSquare className="h-5 w-5 text-muted-foreground" /><span className="font-medium">{localComments.filter((comment) => !comment.parentId).length} Comments</span></div><div className="flex gap-1"><Button variant={sortBy === "best" ? "secondary" : "ghost"} size="sm" onClick={() => setSortBy("best")}>Best</Button><Button variant={sortBy === "new" ? "secondary" : "ghost"} size="sm" onClick={() => setSortBy("new")}>New</Button><Button variant={sortBy === "old" ? "secondary" : "ghost"} size="sm" onClick={() => setSortBy("old")}>Old</Button></div></div>
-    <div className="space-y-2">{sortedComments.map((comment) => {
-      const author = comment.author
-      if (!author) return null
-      return <CommentItem key={comment.id} comment={comment} author={author} isPostAuthor={comment.authorId === postAuthorId} canModerateContent={canModerateContent} isAcceptedAnswer={acceptedAnswerId === comment.id} canAcceptAnswer={canAcceptAnswer} answerActionPending={savingAnswer} onAcceptAnswer={toggleAcceptedAnswer} onReply={(content, media) => addComment(content, comment.id, media)} onDelete={() => removeComment(comment.id)} onDeleteReply={removeComment} onReplyTo={(parentId, content, media) => addComment(content, parentId, media)} repliesByParent={repliesByParent} />
-    })}</div>
-    {!sortedComments.length && <div className="py-8 text-center text-muted-foreground"><MessageSquare className="mx-auto mb-2 h-8 w-8 opacity-50" /><p>No comments yet. Start the conversation!</p></div>}
-  </div>
+      {error && (
+        <p
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      )}
+
+      {sortedComments.length > 0 && (
+        <div className="flex min-w-0 items-center justify-between gap-3 border-t border-border pt-4">
+          <span className="text-sm text-muted-foreground">Sort by</span>
+          <div role="group" aria-label="Sort comments" className="inline-flex rounded-full bg-muted p-0.5">
+            {SORT_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setSortBy(option.value)}
+                aria-pressed={sortBy === option.value}
+                className={cn(
+                  "rounded-full px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  sortBy === option.value
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="divide-y divide-border">
+        {sortedComments.map((comment) => {
+          const author = comment.author
+          if (!author) return null
+          return (
+            <CommentItem
+              key={comment.id}
+              comment={comment}
+              author={author}
+              isPostAuthor={comment.authorId === postAuthorId}
+              postAuthorId={postAuthorId}
+              canModerateContent={canModerateContent}
+              isAcceptedAnswer={acceptedAnswerId === comment.id}
+              canAcceptAnswer={canAcceptAnswer}
+              answerActionPending={savingAnswer}
+              onAcceptAnswer={toggleAcceptedAnswer}
+              onReply={(content, media) => addComment(content, comment.id, media)}
+              onDelete={() => removeComment(comment.id)}
+              onDeleteReply={removeComment}
+              onReplyTo={(parentId, content, media) => addComment(content, parentId, media)}
+              repliesByParent={repliesByParent}
+            />
+          )
+        })}
+      </div>
+
+      {!sortedComments.length && (
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border py-10 text-center">
+          <MessageSquare className="h-7 w-7 text-muted-foreground/60" aria-hidden="true" />
+          <p className="text-sm font-medium text-foreground">
+            {isQuestion ? "No answers yet" : "No comments yet"}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {isQuestion ? "Be the first to answer this question." : "Be the first to share your thoughts."}
+          </p>
+        </div>
+      )}
+    </div>
+  )
 }

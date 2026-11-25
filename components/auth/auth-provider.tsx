@@ -19,7 +19,6 @@ interface AuthContextValue {
   setSession: (token: string, user: AuthenticatedUser) => void
   updateUsername: (username: string) => Promise<AuthenticatedUser>
   updateProfile: (profile: {
-    display_name: string
     avatar: string
     bio: string
     location: string
@@ -70,7 +69,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   const updateProfile = useCallback(async (profile: {
-    display_name: string
     avatar: string
     bio: string
     location: string

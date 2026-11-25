@@ -113,7 +113,6 @@ export async function updateCurrentUsername(username: string) {
 }
 
 export async function updateCurrentProfile(profile: {
-  display_name: string
   avatar: string
   bio: string
   location: string

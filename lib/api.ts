@@ -153,7 +153,7 @@ function mapUser(user: ApiUser): User {
   return {
     id: String(user.id),
     username: user.username,
-    displayName: user.display_name || user.username,
+    displayName: user.username,
     avatar: user.avatar || "/meetula-default-avatar.png",
     bio: user.bio ?? "",
     karma: 0,
