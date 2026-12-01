@@ -96,7 +96,7 @@ export function Sidebar() {
   }
 
   return (
-    <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-64 shrink-0 overflow-y-auto border-r border-border p-4 lg:block">
+    <aside className="sidebar-scroll sticky top-14 hidden h-[calc(100vh-3.5rem)] w-64 shrink-0 overflow-y-auto border-r border-border p-4 lg:block">
       <nav aria-label="Main" className="space-y-6">
         {/* Main navigation */}
         <div className="space-y-1">

@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { communities } from "@/lib/mock-data";
 import { useState } from "react";
 import { googleLoginUrl } from "@/lib/auth";
+import { WelcomeBanner } from "@/components/layout/WelcomeBanner";
 
 export default function HomePage() {
   const [googleLoading, setGoogleLoading] = useState(false)
@@ -73,27 +74,7 @@ export default function HomePage() {
           {/* Main Content */}
           <div className="flex-1 min-w-0">
             {/* Welcome Banner - Mobile & Desktop */}
-            <div className="mb-4 flex flex-col gap-3 rounded-lg border border-border bg-card px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <h1 className="text-base font-semibold text-foreground sm:text-lg">
-                  Welcome to Meetula
-                </h1>
-                <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
-                  Discuss, share, and connect with fellow Ugandans.
-                </p>
-              </div>
-              <div className="flex shrink-0 gap-2">
-                <Button asChild size="sm">
-                  <Link href={user ? "/create" : "/signup"}>
-                    <Plus className="mr-1 h-4 w-4" />
-                    {user ? "Create Post" : "Sign up"}
-                  </Link>
-                </Button>
-                <Button asChild variant="outline" size="sm">
-                  <Link href="/communities">Communities</Link>
-                </Button>
-              </div>
-            </div>
+            <WelcomeBanner signedIn={Boolean(user)} />
 
             {/* Quick Community Access - Mobile */}
             <div className="mb-4 lg:hidden">

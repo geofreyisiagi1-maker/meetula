@@ -4,42 +4,13 @@ import { ArrowRight, HelpCircle } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { Sidebar } from "@/components/layout/sidebar"
 import { MobileNav } from "@/components/layout/mobile-nav"
-import { PostCard } from "@/components/posts/post-card"
+import { AnswersFeed } from "@/components/posts/answers-feed"
 import { Button } from "@/components/ui/button"
-import { communities, posts } from "@/lib/mock-data"
 
 export const metadata: Metadata = {
   title: "Questions to answer | Meetula",
   description: "Find questions from Meetula communities you can access.",
 }
-
-const currentUserId = "1"
-
-const accessibleCommunityIds = new Set(
-  communities
-    .filter((community) => {
-      if (community.visibility !== "private") return true
-
-      const hasRole =
-        community.ownerId === currentUserId ||
-        community.adminIds?.includes(currentUserId) ||
-        community.moderatorIds?.includes(currentUserId)
-      const hasAuthoredPost = posts.some(
-        (post) => post.communityId === community.id && post.authorId === currentUserId,
-      )
-
-      return hasRole || hasAuthoredPost
-    })
-    .map((community) => community.id),
-)
-
-const questionPosts = posts
-  .filter((post) => post.type === "question" && accessibleCommunityIds.has(post.communityId))
-  .sort(
-    (a, b) =>
-      Number(Boolean(a.isAnswered)) - Number(Boolean(b.isAnswered)) ||
-      b.createdAt.getTime() - a.createdAt.getTime(),
-  )
 
 export default function AnswersPage() {
   return (
@@ -68,21 +39,7 @@ export default function AnswersPage() {
               </Button>
             </div>
 
-            <div className="space-y-3">
-              {questionPosts.map((post) => (
-                <PostCard key={post.id} post={post} />
-              ))}
-            </div>
-
-            {questionPosts.length === 0 && (
-              <div className="rounded-xl border border-dashed border-border px-5 py-12 text-center">
-                <HelpCircle className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
-                <h2 className="mt-3 font-semibold">No questions yet</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  There are no questions in the communities you can access right now.
-                </p>
-              </div>
-            )}
+            <AnswersFeed />
           </section>
         </div>
       </main>

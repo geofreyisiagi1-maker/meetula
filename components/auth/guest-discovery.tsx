@@ -94,7 +94,7 @@ export function GuestDiscovery() {
           {loading && <p className="text-sm text-muted-foreground">Loading communities...</p>}
           {!loading && communities.length === 0 && <p className="text-sm text-muted-foreground">No public communities to show yet.</p>}
           {communities.map((community) => {
-            const isMember = Boolean(user && community.members?.some((member) => member.id === user.id))
+            const isMember = Boolean(user && community.members?.some((member) => member.id === String(user.id)))
               || joined.has(community.id)
             return (
               <div key={community.id} className="flex items-center justify-between gap-3">

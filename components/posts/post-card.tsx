@@ -43,8 +43,8 @@ export function PostCard({ post, showCommunity = true }: PostCardProps) {
   const community = post.community ?? communities.find((item) => item.id === post.communityId)
   const isMember = Boolean(
     user && (
-      user.id === community?.ownerId
-      || community?.members?.some((member) => member.id === user.id)
+      String(user.id) === String(community?.ownerId)
+      || community?.members?.some((member) => String(member.id) === String(user.id))
       || joinState === "joined"
     ),
   )

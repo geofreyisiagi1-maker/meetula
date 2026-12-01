@@ -7,6 +7,7 @@ import { Flame, Clock, TrendingUp, Star } from "lucide-react"
 import { getPosts } from "@/lib/api"
 import type { Post } from "@/lib/types"
 import { LogoLoader } from "@/components/ui/logo-loader"
+import { useAuth } from "@/components/auth/auth-provider"
 
 type SortOption = "hot" | "new" | "top" | "rising"
 
@@ -16,6 +17,7 @@ interface PostFeedProps {
 }
 
 export function PostFeed({ communitySlug, showCommunity = true }: PostFeedProps) {
+  const { user, loading: authLoading } = useAuth()
   const [sortBy, setSortBy] = useState<SortOption>("hot")
   const [filteredPosts, setFilteredPosts] = useState<Post[]>([])
   const [loading, setLoading] = useState(true)
@@ -23,6 +25,8 @@ export function PostFeed({ communitySlug, showCommunity = true }: PostFeedProps)
 
   useEffect(() => {
     let active = true
+    setLoading(true)
+    setError("")
     getPosts(undefined, sortBy === "new" ? "-created_at" : sortBy === "top" ? "-score" : "-created_at")
       .then((items) => {
         if (active) setFilteredPosts(communitySlug ? items.filter((post) => post.community?.slug === communitySlug) : items)
@@ -30,7 +34,7 @@ export function PostFeed({ communitySlug, showCommunity = true }: PostFeedProps)
       .catch((loadError: unknown) => { if (active) setError(loadError instanceof Error ? loadError.message : "Could not load posts.") })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [communitySlug, sortBy])
+  }, [authLoading, communitySlug, sortBy, user?.id])
 
   // Sort posts
   const sortedPosts = [...filteredPosts].sort((a, b) => {

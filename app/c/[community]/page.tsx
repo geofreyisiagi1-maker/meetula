@@ -116,14 +116,12 @@ export default async function CommunityPage({ params }: CommunityPageProps) {
   }
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-background">
+    <div className="min-h-screen bg-background">
       <Header />
-      <div className="flex">
+      <div className="mx-auto grid w-full max-w-[90rem] grid-cols-1 lg:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)_18rem]">
         <Sidebar />
-        <main className="min-w-0 flex-1 pb-24 lg:pb-8">
-          <div className="mx-auto w-full min-w-0 max-w-5xl px-3 py-5 sm:px-6">
-            <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
-            <div>
+        <main className="min-w-0 pb-24 lg:pb-8">
+          <div className="mx-auto w-full min-w-0 max-w-4xl space-y-6 px-3 py-5 sm:px-6">
             {/* Community header */}
             <CommunityHeader community={community} />
             <CommunityManageLink community={community} />
@@ -139,56 +137,47 @@ export default async function CommunityPage({ params }: CommunityPageProps) {
             </section>
 
             {/* Main feed */}
-              <div className="min-w-0 flex-1 space-y-4">
-                {/* Create post */}
-                <Link
-                  href={`/create?community=${community.slug}`}
-                  className="group flex items-center gap-3 rounded-2xl border border-border bg-card p-3 transition-colors hover:border-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                    <Plus className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground group-hover:text-foreground">
-                    Create a post in {community.name}
-                  </span>
-                </Link>
+            <div className="min-w-0 space-y-4">
+              {/* Create post */}
+              <Link
+                href={`/create?community=${community.slug}`}
+                className="group mt-5 flex items-center gap-3 rounded-2xl border border-border bg-card p-3 transition-colors hover:border-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  <Plus className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground group-hover:text-foreground">
+                  Create a post in {community.name}
+                </span>
+              </Link>
 
-                {/* Rules and moderators: the sidebar is hidden below xl, so offer them here */}
-                <details className="group xl:hidden">
-                  <summary className="flex cursor-pointer list-none items-center justify-between rounded-2xl border border-border bg-card px-4 py-3 text-sm font-medium text-foreground transition-colors hover:border-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                    Rules and moderators
-                    <ChevronDown
-                      className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180"
-                      aria-hidden="true"
-                    />
-                  </summary>
-                  <div className="mt-3 space-y-4">
-                    <CommunityRules community={community} />
-                    <ModeratorsCard community={community} />
-                  </div>
-                </details>
+              {/* Rules and moderators: the sidebar is hidden below xl, so offer them here */}
+              <details className="group xl:hidden">
+                <summary className="flex cursor-pointer list-none items-center justify-between rounded-2xl border border-border bg-card px-4 py-3 text-sm font-medium text-foreground transition-colors hover:border-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                  Rules and moderators
+                  <ChevronDown
+                    className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180"
+                    aria-hidden="true"
+                  />
+                </summary>
+                <div className="mt-3 space-y-4">
+                  <CommunityRules community={community} />
+                  <ModeratorsCard community={community} />
+                </div>
+              </details>
 
-                {/* Feed */}
-                <CommunityFeed communityId={community.id} />
-              </div>
-            </div>
-
-            
-
-            {/* Content area */}
-            <div className="mt-6 flex min-w-0 items-start gap-8">
-              
-
-              {/* Sidebar - desktop */}
-              <aside className="sticky top-20 hidden w-72 shrink-0 space-y-4 xl:block">
-                <CommunityRules community={community} />
-                <ModeratorsCard community={community} />
-                <TrendingTopics />
-              </aside>
-            </div>
+              {/* Feed */}
+              <CommunityFeed communityId={community.id} />
             </div>
           </div>
         </main>
+
+        {/* Community sidebar */}
+        <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] space-y-4 self-start overflow-y-auto p-4 xl:block">
+          <CommunityRules community={community} />
+          <ModeratorsCard community={community} />
+          <TrendingTopics />
+        </aside>
       </div>
       <MobileNav />
     </div>

@@ -131,12 +131,12 @@ export default async function PostPage({ params }: PostPageProps) {
   }`;
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-background">
+    <div className="min-h-screen bg-background">
       <Header />
-      <div className="flex">
+      <div className="mx-auto grid w-full max-w-[90rem] grid-cols-1 lg:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)_18rem]">
         <Sidebar />
-        <main className="min-w-0 flex-1 pb-24 lg:pb-8">
-          <div className="mx-auto w-full min-w-0 max-w-5xl px-3 py-5 sm:px-6">
+        <main className="min-w-0 pb-24 lg:pb-8">
+          <div className="mx-auto w-full min-w-0 max-w-4xl px-3 py-5 sm:px-6">
             {/* Back link */}
             <Link
               href={community ? `/c/${community.slug}` : "/"}
@@ -150,9 +150,7 @@ export default async function PostPage({ params }: PostPageProps) {
               </span>
             </Link>
 
-            <div className="flex min-w-0 items-start gap-8">
-              {/* Main column */}
-              <div className="min-w-0 flex-1 space-y-8">
+            <div className="min-w-0 space-y-8">
                 <article>
                   <Card className="overflow-hidden rounded-2xl border-border shadow-none">
                     <CardContent className="min-w-0 p-5 sm:p-8">
@@ -355,15 +353,13 @@ export default async function PostPage({ params }: PostPageProps) {
                     </CardContent>
                   </Card>
                 </section>
-              </div>
-
-              {/* Sidebar - Desktop */}
-              <aside className="sticky top-20 hidden w-72 shrink-0 space-y-4 xl:block">
-                <TrendingTopics />
-              </aside>
             </div>
           </div>
         </main>
+        {/* Sidebar - Desktop */}
+        <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] space-y-4 self-start overflow-y-auto p-4 xl:block">
+          <TrendingTopics />
+        </aside>
       </div>
       <MobileNav />
     </div>

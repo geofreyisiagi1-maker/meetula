@@ -35,6 +35,7 @@ type ApiCommunity = {
   owner: ApiUser
   members: ApiUser[]
   moderators: ApiUser[]
+  admins?: ApiUser[]
 }
 
 type ApiImage = { id: number | string; image: string | null }
@@ -188,6 +189,12 @@ export function mapCommunity(data: ApiCommunity): Community {
   // also makes existing communities work while the backend is updated.
   moderatorsById.set(String(data.owner.id), data.owner)
   const moderators = Array.from(moderatorsById.values())
+  const adminsById = new Map<string, ApiUser>()
+  for (const admin of data.admins ?? []) {
+    adminsById.set(String(admin.id), admin)
+  }
+  adminsById.set(String(data.owner.id), data.owner)
+  const admins = Array.from(adminsById.values())
 
   return {
     id: String(data.id),
@@ -206,9 +213,11 @@ export function mapCommunity(data: ApiCommunity): Community {
     visibility: data.visibility,
     joinPolicy: data.join_policy,
     ownerId: String(data.owner.id),
+    adminIds: admins.map((admin) => String(admin.id)),
     moderatorIds: moderators.map((moderator) => String(moderator.id)),
     members: data.members.map(mapUser),
     moderators: moderators.map(mapUser),
+    admins: admins.map(mapUser),
     owner: mapUser(data.owner),
     postCount: data.post_count,
   }
@@ -659,6 +668,27 @@ export async function addModerator(slug: string, userId: string): Promise<Commun
 
 export async function removeModerator(slug: string, userId: string): Promise<void> {
   await request(`/communities/${encodeURIComponent(slug)}/moderators/`, {
+    method: "DELETE",
+    body: JSON.stringify({ user_id: userId }),
+  })
+}
+
+export async function getBlockedCommunityMembers(slug: string): Promise<User[]> {
+  const users = await request<ApiUser[]>(
+    `/communities/${encodeURIComponent(slug)}/blocked-members/`,
+  )
+  return users.map(mapUser)
+}
+
+export async function blockCommunityMember(slug: string, userId: string): Promise<void> {
+  await request(`/communities/${encodeURIComponent(slug)}/blocked-members/`, {
+    method: "POST",
+    body: JSON.stringify({ user_id: userId }),
+  })
+}
+
+export async function unblockCommunityMember(slug: string, userId: string): Promise<void> {
+  await request(`/communities/${encodeURIComponent(slug)}/blocked-members/`, {
     method: "DELETE",
     body: JSON.stringify({ user_id: userId }),
   })
